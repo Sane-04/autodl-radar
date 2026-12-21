@@ -204,6 +204,7 @@ class AutoDLClient:
                     "status": item.get("status") or "",
                     "gpu": item.get("snapshot_gpu_alias_name") or "",
                     "region_name": item.get("region_name") or "",
+                    "region_sign": item.get("region_sign") or "",
                     "machine_id": item.get("machine_id") or "",
                     "machine_alias": item.get("machine_alias") or "",
                     "charge_type": item.get("charge_type") or "",
@@ -233,6 +234,10 @@ class AutoDLClient:
         repro_id = img.get("reproduction_id") or 0
         cg_uuid = snap.get("cg_application_uuid") or ""
         cg_info = snap.get("cg_application_info") or {}
+        d_mach = detail.get("machine") or {}
+        s_mach = snap.get("machine_info_snapshot") or {}
+        region_sign = d_mach.get("region_sign") or s_mach.get("region_sign") or ""
+        region_name = d_mach.get("region_name") or s_mach.get("region_name") or ""
         try:
             for inst in self.list_instances():
                 if inst["uuid"] == uuid:
@@ -241,6 +246,8 @@ class AutoDLClient:
                     repro_uuid = repro_uuid or inst.get("reproduction_uuid") or ""
                     repro_id = repro_id or inst.get("reproduction_id") or 0
                     cg_uuid = cg_uuid or inst.get("cg_application_uuid") or ""
+                    region_sign = region_sign or inst.get("region_sign") or ""
+                    region_name = region_name or inst.get("region_name") or ""
                     if not cg_info and inst.get("cg_application_info"):
                         cg_info = inst["cg_application_info"]
         except Exception:
@@ -252,6 +259,8 @@ class AutoDLClient:
             "uuid": detail.get("instance_uuid") or uuid,
             "name": detail.get("instance_name") or "",
             "status": detail.get("status") or "",
+            "region_sign": region_sign,
+            "region_name": region_name,
             "base_image_uuid": img.get("base_image_uuid") or "",
             "private_image_uuid": priv_uuid,
             "reproduction_uuid": repro_uuid,

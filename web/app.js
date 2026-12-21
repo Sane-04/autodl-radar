@@ -620,7 +620,8 @@
     if (r.code !== 'Success') { $('cloneSrcInfo').textContent = '源信息获取失败'; return; }
     const d = r.data;
     const used = (d.data_disk_used / (2 ** 30)).toFixed(0);
-    $('cloneSrcInfo').textContent = `${d.framework} CUDA ${d.cuda} 数据盘 ${used}G${d.status === 'shutdown' ? '' : ' (未关机)'}`;
+    const reg = d.region_name ? `${d.region_name} ` : '';
+    $('cloneSrcInfo').textContent = `${reg}${d.framework} CUDA ${d.cuda} 数据盘 ${used}G${d.status === 'shutdown' ? '' : ' (未关机)'}`;
   }
 
   $('gpuStrip').addEventListener('click', e => {
@@ -869,10 +870,13 @@
       ? s.candidates.filter(c => c.gpu_name === activeGpuFilter)
       : s.candidates;
     $('candCount').textContent = String(filteredCands.length);
+    const srcInst = lastInsts.find(i => i.uuid === cfg.clone_source_uuid);
+    const srcReg = srcInst ? (srcInst.region_name || '') : '';
     const candTbody = document.querySelector('#candTable tbody');
     candTbody.innerHTML = filteredCands.length
-      ? filteredCands.map(c => (
-        `<tr>
+      ? filteredCands.map(c => {
+        const canClone = Boolean(cfg.clone_source_uuid) && (!srcReg || !c.region_name || srcReg === c.region_name);
+        return `<tr>
           <td><span class="gpu-badge">${esc(c.gpu_name)}</span></td>
           <td><span class="name-strong">${esc(c.alias)}</span>${c.fresh ? '<span class="fresh-tag">新</span>' : ''}</td>
           <td>${esc(c.region_name)}</td>
@@ -881,10 +885,10 @@
           <td class="mono sub-id">${esc(c.cuda)}</td>
           <td><div class="row-acts">
             <a class="act-link" href="https://www.autodl.com/create/${c.region_sign}/${c.machine_id}/${cfg.req_gpu_amount || 1}/payg" target="_blank" rel="noopener">去创建</a>
-            ${cfg.clone_source_uuid ? `<a class="act-link act-link--alt clone-go" href="#" data-m="${esc(c.machine_id)}">克隆</a>` : ''}
+            ${canClone ? `<a class="act-link act-link--alt clone-go" href="#" data-m="${esc(c.machine_id)}">克隆</a>` : ''}
           </div></td>
-        </tr>`
-      )).join('')
+        </tr>`;
+      }).join('')
       : `<tr class="empty-row"><td class="empty-cell" colspan="7">
           <div class="empty-title">${gNames.length ? (isRunning ? '暂无空闲机器' : '点击右上角开始监控') : '尚未选择监控卡型'}</div>
           ${!gNames.length ? '<button class="btn btn--sm btn--primary" id="btnEmptyPick" type="button">选择卡型</button>' : ''}

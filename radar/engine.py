@@ -47,6 +47,8 @@ def filter_candidates(
 
 
 def is_clone_compatible(src: Dict[str, Any], target: Dict[str, Any]) -> bool:
+    if src.get("region_name") and target.get("region_name") and src["region_name"] != target["region_name"]:
+        return False
     if src.get("cpu_arch") and target.get("cpu_arch") and src["cpu_arch"] != target["cpu_arch"]:
         return False
     if src.get("chip_corp") and target.get("chip_corp") and src["chip_corp"] != target["chip_corp"]:
@@ -91,6 +93,7 @@ class RadarEngine:
         self.last_grab = 0.0
         self.verify_cache: Dict[str, Any] = {}
         self.clone_src_cache: Dict[str, Any] = {"ts": 0.0, "uuid": "", "info": None}
+        self.clone_bad_regions: Set[str] = set()
         self.history: Dict[str, List[Any]] = {}
         self.logs: List[str] = []
         self.create_result: Optional[Dict[str, Any]] = None
@@ -188,6 +191,8 @@ class RadarEngine:
             with self._lock:
                 cand = next((x for x in self.candidates if x["machine_id"] == machine_id), None)
             if cand and not is_clone_compatible(src, cand):
+                if src.get("region_name") and cand.get("region_name") and src["region_name"] != cand["region_name"]:
+                    return {"ok": False, "msg": f"不支持跨地区克隆（源在 {src['region_name']}，目标在 {cand['region_name']}）"}
                 return {"ok": False, "msg": "目标机器架构或 CUDA 与源实例不兼容"}
             resp = self.client.clone_instance(machine_id, cfg.get("req_gpu_amount") or 1, cfg, src)
             if resp.get("code") == "Success":
@@ -606,11 +611,21 @@ class RadarEngine:
             self.log("克隆源镜像信息缺失，跳过本轮")
             return
 
+        # 优先尝试同 region_sign 机房，其次同 region_name 其他机房
+        src_sign = src.get("region_sign") or ""
+        ordered = sorted(
+            cands,
+            key=lambda x: (0 if src_sign and x.get("region_sign") == src_sign else 1, x.get("price", 0)),
+        )
+
         tried = 0
-        for c in cands:
+        for c in ordered:
             if tried >= 3:
                 break
             if not is_clone_compatible(src, c):
+                continue
+            pair_key = f"{src_sign}->{c.get('region_sign') or ''}"
+            if pair_key in self.clone_bad_regions:
                 continue
             if (
                 cfg.get("clone_copy_data_disk", True)
@@ -629,6 +644,10 @@ class RadarEngine:
                 continue
             if self._finish_order(resp, c, cfg, "克隆"):
                 return
+            err_msg = str(resp.get("msg") or "")
+            if "跨地区" in err_msg:
+                self.clone_bad_regions.add(pair_key)
+                self.log(f"已跳过不兼容机房: {c.get('region_name')} ({c.get('region_sign')})")
         if tried:
             with self._lock:
                 self.create_result = {
