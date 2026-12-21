@@ -45,7 +45,7 @@
 
   function save(patch) {
     Object.assign(cfg, patch);
-    api('/api/config', 'POST', patch);
+    return api('/api/config', 'POST', patch);
   }
 
   function fmtTime(ts) {
@@ -414,32 +414,55 @@
     });
   };
 
-  $('btnClearGpu').onclick = () => {
+  $('btnClearGpu').onclick = async () => {
     document.querySelectorAll('#gpuChips .chip.is-sel').forEach(el => el.classList.remove('is-sel'));
-    save({ gpu_names: [] });
+    await save({ gpu_names: [] });
     updateSelectionCounters();
+    refresh();
   };
 
-  $('btnClearReg').onclick = () => {
+  $('btnClearReg').onclick = async () => {
     document.querySelectorAll('#regionChips .chip.is-sel').forEach(el => el.classList.remove('is-sel'));
-    save({ region_sign_list: [] });
+    await save({ region_sign_list: [] });
     updateSelectionCounters();
+    await loadGpuTypes();
+    refresh();
   };
 
+  let gpuLoadSeq = 0;
   async function loadGpuTypes() {
+    const seq = ++gpuLoadSeq;
+    const regs = cfg.region_sign_list || [];
+    const qs = regs.length ? ('?regions=' + encodeURIComponent(regs.join(','))) : '';
     let r;
-    try { r = await api('/api/gpu_types'); } catch (_) { r = {}; }
+    try { r = await api('/api/gpu_types' + qs); } catch (_) { r = {}; }
+    if (seq !== gpuLoadSeq) return;
     const list = (r.data || []).sort((a, b) => (b.gpu_rank || 0) - (a.gpu_rank || 0));
-    if (!list.length) { $('gpuChips').textContent = '卡型加载失败'; return; }
+    if (!list.length) {
+      $('gpuChips').innerHTML = regs.length
+        ? '<span class="note-line">所选区域暂无可用卡型</span>'
+        : '<span class="note-line">卡型加载失败</span>';
+      updateSelectionCounters();
+      return;
+    }
+    const availSet = new Set(list.map(g => g.gpu_name));
+    const prevSel = cfg.gpu_names || [];
+    const keptSel = prevSel.filter(g => availSet.has(g));
+    if (keptSel.length !== prevSel.length) {
+      await save({ gpu_names: keptSel });
+    }
     $('gpuChips').innerHTML = list.map(g => (
       `<button type="button" class="chip" data-g="${esc(g.gpu_name)}">${esc(g.gpu_name)}<span class="chip-cnt"></span></button>`
     )).join('');
+    const q = $('gpuSearch').value.trim().toLowerCase();
     document.querySelectorAll('#gpuChips .chip').forEach(el => {
       if ((cfg.gpu_names || []).includes(el.dataset.g)) el.classList.add('is-sel');
-      el.onclick = () => {
+      if (q && !el.dataset.g.toLowerCase().includes(q)) el.style.display = 'none';
+      el.onclick = async () => {
         el.classList.toggle('is-sel');
-        save({ gpu_names: [...document.querySelectorAll('#gpuChips .chip.is-sel')].map(x => x.dataset.g) });
+        await save({ gpu_names: [...document.querySelectorAll('#gpuChips .chip.is-sel')].map(x => x.dataset.g) });
         updateSelectionCounters();
+        refresh();
       };
     });
     updateSelectionCounters();
@@ -459,14 +482,16 @@
     document.querySelectorAll('#regionChips .chip').forEach(el => {
       const signs = el.dataset.r.split(',');
       if (signs.every(s => (cfg.region_sign_list || []).includes(s))) el.classList.add('is-sel');
-      el.onclick = () => {
+      el.onclick = async () => {
         el.classList.toggle('is-sel');
         const set = new Set();
         document.querySelectorAll('#regionChips .chip.is-sel').forEach(x => {
           x.dataset.r.split(',').forEach(s => set.add(s));
         });
-        save({ region_sign_list: [...set] });
+        await save({ region_sign_list: [...set] });
         updateSelectionCounters();
+        await loadGpuTypes();
+        refresh();
       };
     });
     updateSelectionCounters();
@@ -588,9 +613,10 @@
 
   bindings.forEach(([id, key, conv]) => {
     const el = $(id);
-    el.onchange = () => {
-      save({ [key]: conv(el.type === 'checkbox' ? el.checked : el.value) });
+    el.onchange = async () => {
+      await save({ [key]: conv(el.type === 'checkbox' ? el.checked : el.value) });
       syncProgressiveUI();
+      if (key === 'req_gpu_amount' || key === 'max_price') refresh();
     };
   });
 
@@ -932,6 +958,7 @@
     if (tokOk && !prevTokOk) {
       try { if (adlWin && !adlWin.closed) adlWin.close(); } catch (_) {}
       try { window.focus(); } catch (_) {}
+      loadGpuTypes();
       loadImages();
       loadInstances();
       fetchBalance();

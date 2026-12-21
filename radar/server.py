@@ -105,7 +105,9 @@ def make_handler(engine: RadarEngine, web_dir: str, port: int):
                 self._send_json(engine.build_state_payload())
             elif path == "/api/gpu_types":
                 try:
-                    self._send_json(engine.client.list_gpu_types())
+                    raw_regs = (urllib.parse.parse_qs(parsed.query).get("regions") or [""])[0]
+                    regs = [x.strip() for x in raw_regs.split(",") if x.strip()] if raw_regs else []
+                    self._send_json(engine.client.list_gpu_types(regs))
                 except Exception as exc:
                     self._send_json({"code": "Error", "msg": str(exc)})
             elif path == "/api/regions":
@@ -167,6 +169,9 @@ def make_handler(engine: RadarEngine, web_dir: str, port: int):
                         engine.log("已手动导入有效 Token")
                     self._send_json({"ok": True, "token_valid": alive})
                     return
+                filter_keys = {"region_sign_list", "gpu_names", "req_gpu_amount", "max_price"}
+                if any(k in body for k in filter_keys):
+                    engine.on_filter_changed()
                 self._send_json({"ok": True})
             elif path == "/api/control":
                 act = body.get("action")

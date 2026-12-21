@@ -43,6 +43,8 @@ class AutoDLClient:
         self._get_token = token_provider
         self._ssl = ssl.create_default_context()
         self._region_cache: Dict[str, Any] = {"ts": 0.0, "signs": []}
+        self._gpu_type_cache: Dict[str, Any] = {"ts": 0.0, "data": []}
+        self._region_gpu_cache: Dict[Tuple[str, ...], Tuple[float, List[str]]] = {}
 
     def request(
         self,
@@ -84,8 +86,54 @@ class AutoDLClient:
         except Exception:
             return False
 
-    def list_gpu_types(self) -> Dict[str, Any]:
-        return self.request("api/v1/machine/gpu_type", auth=False)
+    def list_gpu_types(self, regions: Optional[List[str]] = None) -> Dict[str, Any]:
+        now = time.time()
+        if self._gpu_type_cache["data"] and now - self._gpu_type_cache["ts"] < 600:
+            all_types = list(self._gpu_type_cache["data"])
+        else:
+            resp = self.request("api/v1/machine/gpu_type", auth=False)
+            all_types = list(resp.get("data") or [])
+            if all_types:
+                self._gpu_type_cache = {"ts": now, "data": all_types}
+            elif resp.get("code") != "Success":
+                return resp
+
+        clean_regions = sorted({r.strip() for r in (regions or []) if r and r.strip()})
+        if not clean_regions or not self._get_token():
+            return {"code": "Success", "data": all_types}
+
+        cache_key = tuple(clean_regions)
+        cached = self._region_gpu_cache.get(cache_key)
+        if cached and now - cached[0] < 300:
+            present = set(cached[1])
+        else:
+            present = set()
+            try:
+                seen_total = 0
+                for page in range(1, 7):
+                    r = self.query_market_page([], 0, clean_regions, page_index=page, page_size=500)
+                    if r.get("code") != "Success":
+                        return {"code": "Success", "data": all_types}
+                    data = r.get("data") or {}
+                    lst = data.get("list") or []
+                    for m in lst:
+                        gn = m.get("gpu_name")
+                        if gn:
+                            present.add(gn)
+                    seen_total += len(lst)
+                    total = data.get("result_total") or 0
+                    if not lst or seen_total >= total:
+                        break
+                self._region_gpu_cache[cache_key] = (now, sorted(present))
+            except Exception:
+                return {"code": "Success", "data": all_types}
+
+        by_name = {item.get("gpu_name"): item for item in all_types if item.get("gpu_name")}
+        filtered = [item for item in all_types if item.get("gpu_name") in present]
+        for gn in sorted(present):
+            if gn not in by_name:
+                filtered.append({"gpu_name": gn, "gpu_rank": 0})
+        return {"code": "Success", "data": filtered}
 
     def list_public_regions(self) -> Dict[str, Any]:
         resp = self.request("api/v1/region/list")

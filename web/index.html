@@ -180,7 +180,19 @@
   </div>
 
   <div class="drawer-body">
-    <!-- 1. GPU Target -->
+    <!-- 1. Region Filter (First: drives available GPU models) -->
+    <div class="group">
+      <div class="group-head">
+        <span class="group-title">区域</span>
+        <div class="group-tools">
+          <span class="count-pill is-zero" id="regSelCount">全部</span>
+          <button class="btn btn--sm btn--ghost" id="btnClearReg" type="button">重置</button>
+        </div>
+      </div>
+      <div class="chip-grid" id="regionChips"></div>
+    </div>
+
+    <!-- 2. GPU Target (Filtered dynamically by selected regions) -->
     <div class="group">
       <div class="group-head">
         <span class="group-title">监控卡型</span>
@@ -191,18 +203,6 @@
       </div>
       <input class="input input--full" type="text" id="gpuSearch" placeholder="搜索卡型（4090 / 5090 / vGPU）">
       <div class="chip-grid" id="gpuChips">加载中</div>
-    </div>
-
-    <!-- 2. Region Filter -->
-    <div class="group">
-      <div class="group-head">
-        <span class="group-title">区域</span>
-        <div class="group-tools">
-          <span class="count-pill is-zero" id="regSelCount">全部</span>
-          <button class="btn btn--sm btn--ghost" id="btnClearReg" type="button">重置</button>
-        </div>
-      </div>
-      <div class="chip-grid" id="regionChips"></div>
     </div>
 
     <!-- 3. Polling & Filter -->

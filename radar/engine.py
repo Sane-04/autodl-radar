@@ -77,6 +77,8 @@ class RadarEngine:
 
         self.running = False
         self._stop_ev = threading.Event()
+        self._wake_ev = threading.Event()
+        self._preview_lock = threading.Lock()
         self.last_poll = 0.0
         self.poll_ms = 0
         self.summary: List[Dict[str, Any]] = []
@@ -123,6 +125,7 @@ class RadarEngine:
             if self.running:
                 return True
             self._stop_ev = threading.Event()
+            self._wake_ev = threading.Event()
             ev = self._stop_ev
             self.running = True
         self.store.update({"monitor_enabled": True})
@@ -133,10 +136,101 @@ class RadarEngine:
         with self._lock:
             self.running = False
             self._stop_ev.set()
+            self._wake_ev.set()
             self.alert_msg = ""
             self.alert_kinds = {}
         self.store.update({"monitor_enabled": False})
         return False
+
+    def on_filter_changed(self) -> None:
+        """筛选条件变更时立即清理不匹配的缓存机器并触发实时刷新。"""
+        cfg = self.store.snapshot()
+        gpu_set = set(cfg.get("gpu_names") or [])
+        reg_set = set(cfg.get("region_sign_list") or [])
+        req_num = int(cfg.get("req_gpu_amount") or 1)
+        max_price = float(cfg.get("max_price") or 0)
+
+        with self._lock:
+            kept = [
+                c for c in self.candidates
+                if (not gpu_set or c.get("gpu_name") in gpu_set)
+                and (not reg_set or c.get("region_sign") in reg_set)
+                and (c.get("idle") or 0) >= req_num
+                and (not max_price or (c.get("price") or 0) <= max_price)
+            ]
+            if not gpu_set:
+                kept = []
+            summary: Dict[str, Dict[str, Any]] = {}
+            for c in kept:
+                s = summary.setdefault(
+                    c["gpu_name"],
+                    {"gpu_name": c["gpu_name"], "idle_machines": 0, "idle_gpus": 0, "min_price": None},
+                )
+                s["idle_machines"] += 1
+                s["idle_gpus"] += c["idle"]
+                if s["min_price"] is None or c["price"] < s["min_price"]:
+                    s["min_price"] = c["price"]
+            self.candidates = kept
+            self.summary = sorted(summary.values(), key=lambda x: x["gpu_name"])
+            self.prev_ids = {f"{c['machine_id']}|{c['gpu_name']}" for c in kept}
+            self.prev_avail = {c["gpu_name"] for c in kept}
+            self.retry_at = 0.0
+            is_running = self.running
+
+        if is_running:
+            self._wake_ev.set()
+        elif cfg.get("token") and gpu_set:
+            threading.Thread(target=self._preview_refresh_once, daemon=True).start()
+
+    def _preview_refresh_once(self) -> None:
+        """未启动持续监控时，改动地区/卡型后立即做一次实时列表拉取。"""
+        if not self._preview_lock.acquire(blocking=False):
+            return
+        try:
+            cfg = self.store.snapshot()
+            gpu_names = cfg.get("gpu_names") or []
+            if not cfg.get("token") or not gpu_names:
+                return
+            t0 = time.time()
+            machines, _ = self.client.fetch_idle_machines(
+                gpu_names,
+                cfg.get("req_gpu_amount") or 1,
+                cfg.get("region_sign_list") or [],
+            )
+            cands = filter_candidates(
+                machines,
+                cfg.get("req_gpu_amount") or 1,
+                float(cfg.get("max_price") or 0),
+            )
+            ttl = float(cfg.get("verify_ttl") or 10)
+            verified = [c for c in cands[:15] if self._check_online_cached(c["machine_id"], ttl)]
+            # 二次校验期间若用户又改了条件，放弃写入过期结果
+            latest = self.store.snapshot()
+            if (latest.get("gpu_names") or []) != gpu_names or (latest.get("region_sign_list") or []) != (cfg.get("region_sign_list") or []):
+                return
+            summary: Dict[str, Dict[str, Any]] = {}
+            for c in verified:
+                c["fresh"] = False
+                s = summary.setdefault(
+                    c["gpu_name"],
+                    {"gpu_name": c["gpu_name"], "idle_machines": 0, "idle_gpus": 0, "min_price": None},
+                )
+                s["idle_machines"] += 1
+                s["idle_gpus"] += c["idle"]
+                if s["min_price"] is None or c["price"] < s["min_price"]:
+                    s["min_price"] = c["price"]
+            now = time.time()
+            with self._lock:
+                self.candidates = verified
+                self.summary = sorted(summary.values(), key=lambda x: x["gpu_name"])
+                self.last_poll = now
+                self.poll_ms = int((now - t0) * 1000)
+                self.prev_ids = {f"{c['machine_id']}|{c['gpu_name']}" for c in verified}
+                self.prev_avail = {c["gpu_name"] for c in verified}
+        except Exception:
+            pass
+        finally:
+            self._preview_lock.release()
 
     def import_browser_token(self) -> Dict[str, Any]:
         cands = discover_browser_tokens()
@@ -510,11 +604,13 @@ class RadarEngine:
                 else:
                     self.log(f"查询失败: {es}，{backoff:.0f}s 后重试")
                 self.retry_at = time.time() + backoff
-                stop_ev.wait(backoff)
+                self._wake_ev.clear()
+                self._wake_ev.wait(backoff)
                 continue
 
             iv = max(2.0, float(cfg.get("interval") or 3))
-            stop_ev.wait(iv * random.uniform(0.8, 1.2))
+            self._wake_ev.clear()
+            self._wake_ev.wait(iv * random.uniform(0.8, 1.2))
 
         with self._lock:
             if self._stop_ev is stop_ev:
