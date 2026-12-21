@@ -100,7 +100,8 @@
   <!-- Main Ledger -->
   <section class="stage-card" aria-label="算力与实例列表">
     <div class="stage-head">
-      <div class="seg" role="tablist">
+      <div class="seg" id="mainSeg" role="tablist">
+        <span class="seg-thumb" aria-hidden="true"></span>
         <button class="seg-btn is-on" id="tabMarket" type="button" role="tab" aria-selected="true">
           空闲机器 <span class="seg-cnt" id="candCount">0</span>
         </button>
@@ -172,7 +173,11 @@
         <button class="btn btn--sm btn--ghost" id="btnCopyLog" type="button">复制</button>
       </div>
     </div>
-    <div class="log-body" id="logs"></div>
+    <div class="log-collapse">
+      <div class="log-collapse-inner">
+        <div class="log-body" id="logs"></div>
+      </div>
+    </div>
   </section>
 </main>
 
@@ -180,7 +185,8 @@
 <div class="drawer-backdrop" id="drawerBackdrop"></div>
 <aside class="drawer" id="drawer" aria-label="配置面板" aria-hidden="true">
   <div class="drawer-head">
-    <div class="seg" role="tablist">
+    <div class="seg" id="drawerSeg" role="tablist">
+      <span class="seg-thumb" aria-hidden="true"></span>
       <button class="seg-btn is-on" id="dTabStrategy" type="button" role="tab" aria-selected="true">抢卡策略</button>
       <button class="seg-btn" id="dTabSettings" type="button" role="tab" aria-selected="false">通知与账号</button>
     </div>

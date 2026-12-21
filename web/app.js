@@ -82,6 +82,17 @@
     applyTheme(cur === 'dark' ? 'light' : 'dark');
   };
 
+  /* ---------- Sliding Segmented Indicator ---------- */
+  function syncSegThumb(segId) {
+    const seg = $(segId);
+    if (!seg) return;
+    const thumb = seg.querySelector('.seg-thumb');
+    const active = seg.querySelector('.seg-btn.is-on');
+    if (!thumb || !active) return;
+    thumb.style.width = active.offsetWidth + 'px';
+    thumb.style.transform = `translateX(${active.offsetLeft - 3}px)`;
+  }
+
   /* ---------- Main Tabs & Log Collapse ---------- */
   function setMainTab(tab) {
     const isMarket = tab !== 'inst';
@@ -91,6 +102,7 @@
     $('tabInst').setAttribute('aria-selected', String(!isMarket));
     $('paneMarket').classList.toggle('is-on', isMarket);
     $('paneInst').classList.toggle('is-on', !isMarket);
+    syncSegThumb('mainSeg');
     try { localStorage.setItem('radar_tab', isMarket ? 'market' : 'inst'); } catch (_) {}
   }
 
@@ -99,6 +111,10 @@
   try {
     if (localStorage.getItem('radar_tab') === 'inst') setMainTab('inst');
   } catch (_) {}
+  window.addEventListener('resize', () => {
+    syncSegThumb('mainSeg');
+    syncSegThumb('drawerSeg');
+  });
 
   $('logHead').onclick = e => {
     if (e.target.closest('button')) return;
@@ -118,6 +134,7 @@
     $('dTabSettings').setAttribute('aria-selected', String(!isStrat));
     $('dPaneStrategy').classList.toggle('is-on', isStrat);
     $('dPaneSettings').classList.toggle('is-on', !isStrat);
+    requestAnimationFrame(() => syncSegThumb('drawerSeg'));
   }
 
   function openDrawer(tab) {
@@ -125,6 +142,7 @@
     $('drawerBackdrop').classList.add('is-open');
     $('drawer').classList.add('is-open');
     $('drawer').setAttribute('aria-hidden', 'false');
+    requestAnimationFrame(() => syncSegThumb('drawerSeg'));
   }
 
   function closeDrawer() {
@@ -693,6 +711,7 @@
       ? s.candidates.filter(c => c.gpu_name === activeGpuFilter)
       : s.candidates;
     $('candCount').textContent = String(filteredCands.length);
+    requestAnimationFrame(() => syncSegThumb('mainSeg'));
     const candTbody = document.querySelector('#candTable tbody');
     candTbody.innerHTML = filteredCands.length
       ? filteredCands.map(c => (
@@ -812,6 +831,10 @@
 
     await Promise.all([loadGpuTypes(), loadRegions(), loadImages(), loadInstances(), fetchBalance()]);
     refresh();
+    requestAnimationFrame(() => {
+      syncSegThumb('mainSeg');
+      syncSegThumb('drawerSeg');
+    });
     setInterval(refresh, 1500);
     if ('Notification' in window && Notification.permission === 'default') {
       Notification.requestPermission();

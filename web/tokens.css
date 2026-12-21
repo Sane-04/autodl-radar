@@ -1,124 +1,123 @@
 :root {
-  /* Light Canvas & Surfaces */
-  --bg: #f5f7fb;
-  --bg-glow-1: rgba(59, 130, 246, 0.08);
-  --bg-glow-2: rgba(16, 185, 129, 0.06);
+  /* Zinc Light Palette (Vercel / Linear inspired) */
+  --bg: #f7f7f8;
   --surface: #ffffff;
-  --surface-soft: #f8fafd;
-  --surface-hover: #f1f5fb;
-  --glass: rgba(255, 255, 255, 0.82);
-  --drawer-bg: rgba(250, 252, 255, 0.96);
+  --surface-2: #f4f4f5;
+  --surface-hover: #f4f4f5;
+  --glass: rgba(255, 255, 255, 0.85);
+  --drawer-bg: #ffffff;
 
-  /* Borders */
-  --border: rgba(15, 23, 42, 0.08);
-  --border-strong: rgba(15, 23, 42, 0.14);
-  --divider: rgba(15, 23, 42, 0.06);
+  --border: #e4e4e7;
+  --border-strong: #d4d4d8;
+  --divider: #f0f0f2;
 
-  /* Ink */
-  --text: #0f172a;
-  --text-2: #475569;
-  --muted: #8b9ab0;
+  --text: #18181b;
+  --text-2: #52525b;
+  --muted: #8a8a94;
 
-  /* Brand & Semantic */
-  --primary: #2563eb;
-  --primary-hover: #1d4ed8;
-  --primary-soft: rgba(37, 99, 235, 0.09);
-  --primary-ring: rgba(37, 99, 235, 0.18);
-  --primary-border: rgba(37, 99, 235, 0.28);
+  /* Primary = Crisp Obsidian Ink */
+  --ink: #18181b;
+  --ink-hover: #27272a;
+  --ink-fg: #fafafa;
+  --ink-soft: rgba(24, 24, 27, 0.06);
+  --ring: rgba(24, 24, 27, 0.14);
+
+  /* Accent / Semantic */
+  --blue: #2563eb;
+  --blue-soft: rgba(37, 99, 235, 0.08);
+  --blue-border: rgba(37, 99, 235, 0.24);
 
   --emerald: #10b981;
-  --emerald-text: #059669;
+  --emerald-text: #047857;
   --emerald-soft: rgba(16, 185, 129, 0.1);
   --emerald-border: rgba(16, 185, 129, 0.28);
 
-  --amber: #f59e0b;
-  --amber-text: #d97706;
+  --amber-text: #b45309;
   --amber-soft: rgba(245, 158, 11, 0.11);
   --amber-border: rgba(245, 158, 11, 0.3);
 
-  --rose: #ef4444;
   --rose-text: #dc2626;
-  --rose-soft: rgba(239, 68, 68, 0.1);
+  --rose-soft: rgba(239, 68, 68, 0.09);
   --rose-border: rgba(239, 68, 68, 0.26);
 
-  --cyan-text: #0284c7;
-
   /* Terminal */
-  --log-bg: #0f172a;
-  --log-surface: #162033;
-  --log-text: #cbd5e1;
-  --log-dim: #64748b;
+  --log-bg: #111113;
+  --log-text: #d4d4d8;
+  --log-dim: #71717a;
   --log-ok: #34d399;
   --log-err: #f87171;
   --log-warn: #fbbf24;
-  --log-info: #38bdf8;
+  --log-info: #60a5fa;
 
-  /* Controls & Shadows */
-  --switch-off: #cbd5e1;
-  --backdrop: rgba(15, 23, 42, 0.32);
-  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
-  --shadow-sm: 0 2px 8px -2px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.03);
-  --shadow-md: 0 10px 28px -8px rgba(15, 23, 42, 0.1), 0 2px 6px rgba(15, 23, 42, 0.04);
-  --shadow-drawer: -16px 0 48px rgba(15, 23, 42, 0.14);
-  --shadow-primary: 0 4px 14px -2px rgba(37, 99, 235, 0.38);
+  --switch-off: #d4d4d8;
+  --backdrop: rgba(9, 9, 11, 0.34);
+  --shadow-xs: 0 1px 2px rgba(9, 9, 11, 0.04);
+  --shadow-sm: 0 1px 3px rgba(9, 9, 11, 0.05), 0 4px 12px -4px rgba(9, 9, 11, 0.04);
+  --shadow-md: 0 8px 24px -6px rgba(9, 9, 11, 0.09), 0 2px 6px rgba(9, 9, 11, 0.04);
+  --shadow-drawer: -12px 0 40px rgba(9, 9, 11, 0.12);
 
-  /* Radii & Fonts */
-  --r-sm: 8px;
-  --r-md: 12px;
-  --r-lg: 16px;
+  --r-sm: 7px;
+  --r-md: 10px;
+  --r-lg: 14px;
   --r-pill: 999px;
 
-  --font-sans: "Inter", "PingFang SC", "Microsoft YaHei UI", system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
-  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+
+  /* Clean cross-platform CJK stack (avoid Microsoft YaHei UI baseline bug) */
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", "SF Mono", Consolas, monospace;
+
+  --ease-ui: cubic-bezier(0.2, 0, 0, 1);
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-spring: cubic-bezier(0.34, 1.35, 0.64, 1);
 }
 
 [data-theme="dark"] {
-  --bg: #090e18;
-  --bg-glow-1: rgba(59, 130, 246, 0.12);
-  --bg-glow-2: rgba(16, 185, 129, 0.09);
-  --surface: #111827;
-  --surface-soft: #161f32;
-  --surface-hover: #1b263d;
-  --glass: rgba(15, 23, 40, 0.8);
-  --drawer-bg: rgba(15, 23, 40, 0.96);
+  --bg: #09090b;
+  --surface: #111114;
+  --surface-2: #18181b;
+  --surface-hover: #1c1c21;
+  --glass: rgba(9, 9, 11, 0.82);
+  --drawer-bg: #111114;
 
-  --border: rgba(148, 163, 184, 0.11);
-  --border-strong: rgba(148, 163, 184, 0.2);
-  --divider: rgba(148, 163, 184, 0.08);
+  --border: #232329;
+  --border-strong: #32323a;
+  --divider: #1d1d22;
 
-  --text: #f1f5f9;
-  --text-2: #94a3b8;
-  --muted: #64748b;
+  --text: #fafafa;
+  --text-2: #a1a1aa;
+  --muted: #71717a;
 
-  --primary: #3b82f6;
-  --primary-hover: #60a5fa;
-  --primary-soft: rgba(59, 130, 246, 0.15);
-  --primary-ring: rgba(59, 130, 246, 0.28);
-  --primary-border: rgba(59, 130, 246, 0.36);
+  --ink: #fafafa;
+  --ink-hover: #e4e4e7;
+  --ink-fg: #09090b;
+  --ink-soft: rgba(250, 250, 250, 0.08);
+  --ring: rgba(250, 250, 250, 0.16);
+
+  --blue: #60a5fa;
+  --blue-soft: rgba(96, 165, 250, 0.12);
+  --blue-border: rgba(96, 165, 250, 0.3);
 
   --emerald: #10b981;
   --emerald-text: #34d399;
-  --emerald-soft: rgba(16, 185, 129, 0.15);
-  --emerald-border: rgba(16, 185, 129, 0.34);
+  --emerald-soft: rgba(16, 185, 129, 0.13);
+  --emerald-border: rgba(16, 185, 129, 0.32);
 
-  --amber: #fbbf24;
   --amber-text: #fbbf24;
-  --amber-soft: rgba(245, 158, 11, 0.14);
-  --amber-border: rgba(245, 158, 11, 0.34);
+  --amber-soft: rgba(245, 158, 11, 0.13);
+  --amber-border: rgba(245, 158, 11, 0.32);
 
-  --rose: #f87171;
-  --rose-text: #fca5a5;
-  --rose-soft: rgba(239, 68, 68, 0.15);
-  --rose-border: rgba(239, 68, 68, 0.34);
+  --rose-text: #f87171;
+  --rose-soft: rgba(239, 68, 68, 0.13);
+  --rose-border: rgba(239, 68, 68, 0.32);
 
-  --log-bg: #070b13;
-  --log-surface: #0d1422;
-  --switch-off: #334155;
-  --backdrop: rgba(3, 7, 18, 0.56);
-  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow-sm: 0 4px 12px rgba(0, 0, 0, 0.25);
-  --shadow-md: 0 14px 36px rgba(0, 0, 0, 0.42);
-  --shadow-drawer: -16px 0 48px rgba(0, 0, 0, 0.55);
-  --shadow-primary: 0 4px 18px -2px rgba(59, 130, 246, 0.42);
+  --log-bg: #09090b;
+  --switch-off: #32323a;
+  --backdrop: rgba(0, 0, 0, 0.58);
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.45);
+  --shadow-drawer: -12px 0 44px rgba(0, 0, 0, 0.6);
+
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23a1a1aa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
 }
