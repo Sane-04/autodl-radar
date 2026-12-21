@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="AutoDL Radar 本地 GPU 空闲监控与抢卡工作台">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%232563eb'/%3E%3Cstop offset='100%25' stop-color='%2306b6d4'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ctext x='32' y='42' font-size='26' font-weight='800' fill='%23fff' text-anchor='middle' font-family='Arial'%3EAR%3C/text%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2318181b'/%3E%3Ctext x='32' y='42' font-size='26' font-weight='700' fill='%23fafafa' text-anchor='middle' font-family='Arial'%3EAR%3C/text%3E%3C/svg%3E">
 <title>AutoDL Radar</title>
 <link rel="stylesheet" href="/tokens.css">
 <link rel="stylesheet" href="/styles.css">
@@ -18,22 +18,44 @@
       <span class="brand-name">AutoDL Radar</span>
     </a>
 
-    <div class="top-pills">
-      <button class="pill pill--btn" id="acctPill" type="button">
-        <span class="pulse-dot" aria-hidden="true"></span>
-        <span id="acctText">检测账号</span>
-      </button>
+    <div class="top-meta">
+      <div class="acct-wrap">
+        <button class="pill pill--btn" id="acctPill" type="button" aria-expanded="false">
+          <span class="pulse-dot" aria-hidden="true"></span>
+          <span id="acctText">检测账号</span>
+        </button>
+
+        <div class="popover" id="acctPopover" role="dialog" aria-label="AutoDL 账号">
+          <div class="popover-head">
+            <span>AutoDL 账号</span>
+            <button class="btn btn--sm btn--ghost" id="btnLoginAdl" type="button">打开登录页</button>
+          </div>
+          <div class="row-flex">
+            <button class="btn btn--sm btn--primary" id="btnAutoTok" type="button" style="flex:1">读取浏览器 Token</button>
+          </div>
+          <div class="note-line" id="autoTokHint"></div>
+          <input class="input input--full" type="text" id="tokenIn" placeholder="或粘贴 Token 后回车保存">
+          <button class="acc-trigger" id="accTokMore" type="button" aria-expanded="false">
+            <span>控制台 / 书签导入</span>
+            <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div class="collapse" id="tokMoreBox">
+            <div class="collapse-inner">
+              <div class="code-box" id="consoleCode" title="点击复制"></div>
+              <a class="bm-link" id="bmLink" href="#">拖至书签栏导入 Token</a>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <span class="pill" id="pollPill" style="display:none"></span>
     </div>
 
     <div class="topbar-actions">
-      <button class="btn" id="btnOpenStrategy" type="button">
+      <button class="btn" id="btnOpenDrawer" type="button">
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
-        策略配置
+        配置
         <span class="btn-badge" id="navGpuBadge"></span>
-      </button>
-      <button class="btn btn--ghost btn--icon" id="btnOpenSettings" type="button" title="通知与账号" aria-label="通知与账号">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>
       </button>
       <button class="btn btn--ghost btn--icon" id="btnTheme" type="button" title="切换主题" aria-label="切换主题">
         <svg class="icon" id="icoMoon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
@@ -55,50 +77,11 @@
     <button class="btn btn--sm btn--ghost" id="btnDismissAlert" type="button">关闭</button>
   </div>
 
-  <!-- 4 Meaningful Interactive KPI Cards -->
-  <section class="kpi-grid" aria-label="核心状态概览">
-    <button class="kpi-card" id="kpiTarget" type="button">
-      <div class="kpi-top">
-        <span class="kpi-label">监控卡型</span>
-        <span class="kpi-ico" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/></svg></span>
-      </div>
-      <div class="kpi-val" id="kpiGpuCount">0<small>种</small></div>
-      <div class="kpi-foot" id="kpiGpuSummary">点击配置目标卡型</div>
-    </button>
-
-    <button class="kpi-card" id="kpiIdle" type="button">
-      <div class="kpi-top">
-        <span class="kpi-label">实时空闲</span>
-        <span class="kpi-ico" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span>
-      </div>
-      <div class="kpi-val" id="kpiIdleGpus">0<small>卡</small></div>
-      <div class="kpi-foot" id="kpiIdleSub">0 台在线机器</div>
-    </button>
-
-    <button class="kpi-card" id="kpiPrice" type="button">
-      <div class="kpi-top">
-        <span class="kpi-label">当前最低价</span>
-        <span class="kpi-ico" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span>
-      </div>
-      <div class="kpi-val" id="kpiMinPrice">--</div>
-      <div class="kpi-foot" id="kpiPriceSub">单价上限不限</div>
-    </button>
-
-    <button class="kpi-card" id="kpiInst" type="button">
-      <div class="kpi-top">
-        <span class="kpi-label">我的实例</span>
-        <span class="kpi-ico" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/></svg></span>
-      </div>
-      <div class="kpi-val" id="kpiInstCount">0<small>台</small></div>
-      <div class="kpi-foot" id="kpiInstSub">已自动抢卡 0 台</div>
-    </button>
-  </section>
-
-  <!-- Live Per-GPU Interactive Filter Cards -->
+  <!-- Appears only when GPUs are actually available -->
   <section class="gpu-strip" id="gpuStrip" aria-label="在线卡型分布"></section>
 
-  <!-- Main Ledger -->
-  <section class="stage-card" aria-label="算力与实例列表">
+  <!-- Main Workspace Stage -->
+  <section class="stage-card" aria-label="算力与实例">
     <div class="stage-head">
       <div class="seg" id="mainSeg" role="tablist">
         <span class="seg-thumb" aria-hidden="true"></span>
@@ -160,8 +143,8 @@
     </div>
   </section>
 
-  <!-- Collapsible Live Log -->
-  <section class="log-card" id="logCard" aria-label="运行日志">
+  <!-- Compact Collapsible Log Bar (Collapsed by default) -->
+  <section class="log-card is-collapsed" id="logCard" aria-label="运行日志">
     <div class="log-head" id="logHead">
       <div class="log-head-left">
         <svg class="icon chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
@@ -181,156 +164,150 @@
   </section>
 </main>
 
-<!-- Slide-Over Right Drawer -->
+<!-- Single Unified Right Drawer -->
 <div class="drawer-backdrop" id="drawerBackdrop"></div>
-<aside class="drawer" id="drawer" aria-label="配置面板" aria-hidden="true">
+<aside class="drawer" id="drawer" aria-label="配置抽屉" aria-hidden="true">
   <div class="drawer-head">
-    <div class="seg" id="drawerSeg" role="tablist">
-      <span class="seg-thumb" aria-hidden="true"></span>
-      <button class="seg-btn is-on" id="dTabStrategy" type="button" role="tab" aria-selected="true">抢卡策略</button>
-      <button class="seg-btn" id="dTabSettings" type="button" role="tab" aria-selected="false">通知与账号</button>
-    </div>
+    <span class="drawer-title">监控与抢卡配置</span>
     <button class="btn btn--ghost btn--icon" id="btnCloseDrawer" type="button" aria-label="关闭">
       <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
     </button>
   </div>
 
   <div class="drawer-body">
-    <!-- Drawer Tab 1: Strategy -->
-    <div class="drawer-pane is-on" id="dPaneStrategy">
-      <div class="group">
-        <div class="group-head">
-          <span class="group-title">监控卡型</span>
-          <div class="group-tools">
-            <span class="count-pill is-zero" id="gpuSelCount">已选 0</span>
-            <button class="btn btn--sm btn--ghost" id="btnClearGpu" type="button">清空</button>
+    <!-- 1. GPU Target -->
+    <div class="group">
+      <div class="group-head">
+        <span class="group-title">监控卡型</span>
+        <div class="group-tools">
+          <span class="count-pill is-zero" id="gpuSelCount">0</span>
+          <button class="btn btn--sm btn--ghost" id="btnClearGpu" type="button">清空</button>
+        </div>
+      </div>
+      <input class="input input--full" type="text" id="gpuSearch" placeholder="搜索卡型（4090 / 5090 / vGPU）">
+      <div class="chip-grid" id="gpuChips">加载中</div>
+    </div>
+
+    <!-- 2. Region Filter -->
+    <div class="group">
+      <div class="group-head">
+        <span class="group-title">区域</span>
+        <div class="group-tools">
+          <span class="count-pill is-zero" id="regSelCount">全部</span>
+          <button class="btn btn--sm btn--ghost" id="btnClearReg" type="button">重置</button>
+        </div>
+      </div>
+      <div class="chip-grid" id="regionChips"></div>
+    </div>
+
+    <!-- 3. Polling & Filter -->
+    <div class="group">
+      <div class="group-head"><span class="group-title">筛选与频率</span></div>
+      <div>
+        <label class="field-row">轮询间隔 (秒) <input class="input" type="number" id="interval" min="2" max="60" step="0.5"></label>
+        <label class="field-row">最少空闲卡数 <input class="input" type="number" id="reqGpu" min="1" max="8"></label>
+        <label class="field-row">最高单价 (元/时, 0不限) <input class="input" type="number" id="maxPrice" min="0" step="0.1"></label>
+      </div>
+    </div>
+
+    <!-- 4. Progressive Auto-Grab Actions -->
+    <div class="group" id="actionGroup">
+      <div class="group-head"><span class="group-title">自动抢卡</span></div>
+      <div>
+        <label class="field-row">发现空卡打开创建页 <input class="switch" type="checkbox" id="autoOpen"></label>
+        <label class="field-row">启用自动下单 <input class="switch" type="checkbox" id="autoCreate"></label>
+      </div>
+
+      <!-- Expands smoothly ONLY when autoCreate is ON -->
+      <div class="collapse allow-overflow" id="autoOrderBox">
+        <div class="collapse-inner">
+          <div class="field-row">
+            <span>下单方式</span>
+            <div class="cselect" id="csGrabMode"></div>
           </div>
-        </div>
-        <input class="input input--full" type="text" id="gpuSearch" placeholder="搜索卡型（4090 / 5090 / vGPU）">
-        <div class="chip-grid" id="gpuChips">加载中</div>
-      </div>
 
-      <div class="group">
-        <div class="group-head">
-          <span class="group-title">区域筛选</span>
-          <div class="group-tools">
-            <span class="count-pill is-zero" id="regSelCount">全部公开区域</span>
-            <button class="btn btn--sm btn--ghost" id="btnClearReg" type="button">重置</button>
+          <div class="collapse allow-overflow" id="imageCollapse">
+            <div class="collapse-inner" style="padding:6px 0">
+              <div class="cselect cselect--full" id="csImage"></div>
+            </div>
           </div>
-        </div>
-        <div class="chip-grid" id="regionChips"></div>
-      </div>
 
-      <div class="group">
-        <div class="group-head"><span class="group-title">筛选与轮询</span></div>
-        <div>
-          <label class="field-row">轮询间隔 (秒) <input class="input" type="number" id="interval" min="2" max="60" step="0.5"></label>
-          <label class="field-row">每台最少空闲卡数 <input class="input" type="number" id="reqGpu" min="1" max="8"></label>
-          <label class="field-row">最高单价 (元/时, 0不限) <input class="input" type="number" id="maxPrice" min="0" step="0.1"></label>
-        </div>
-        <details class="disclosure">
-          <summary>高级</summary>
-          <label class="field-row">在线校验缓存 (秒) <input class="input" type="number" id="verifyTtl" min="0" max="120"></label>
-        </details>
-      </div>
+          <div class="collapse" id="cloneCollapse">
+            <div class="collapse-inner">
+              <div class="note-line" id="cloneSrcPick" style="padding:4px 0"></div>
+              <label class="field-row">同时克隆数据盘 <input class="switch" type="checkbox" id="cloneDataDisk"></label>
+              <label class="field-row">稀疏文件优化 <input class="switch" type="checkbox" id="cloneSparse"></label>
+              <div class="note-line" id="cloneSrcInfo" style="padding:4px 0"></div>
+            </div>
+          </div>
 
-      <div class="group" id="actionGroup">
-        <div class="group-head">
-          <span class="group-title">触发动作</span>
-          <span class="armed-pill">自动下单已开启</span>
-        </div>
-        <div>
-          <label class="field-row">发现后打开创建页 <input class="switch" type="checkbox" id="autoOpen"></label>
-          <label class="field-row">启用自动下单 <input class="switch" type="checkbox" id="autoCreate"></label>
-          <label class="field-row">下单方式
-            <select class="select" id="grabMode">
-              <option value="image">新建实例 (镜像)</option>
-              <option value="clone">克隆已有实例</option>
-            </select>
-          </label>
-        </div>
+          <div class="field-row">
+            <span>计费方式</span>
+            <div class="cselect" id="csChargeType"></div>
+          </div>
 
-        <div id="imageBox">
-          <select class="select select--full" id="imageSel"><option value="">选择镜像</option></select>
-        </div>
+          <div class="collapse" id="prepayCollapse">
+            <div class="collapse-inner">
+              <label class="field-row">预付费时长 <input class="input" type="number" id="prepayDuration" min="1" max="36"></label>
+            </div>
+          </div>
 
-        <div id="cloneBox" style="display:none">
-          <div class="note-line" id="cloneSrcPick"></div>
-          <label class="field-row">同时克隆数据盘 <input class="switch" type="checkbox" id="cloneDataDisk"></label>
-          <label class="field-row">稀疏文件优化拷贝 <input class="switch" type="checkbox" id="cloneSparse"></label>
-          <div class="note-line" id="cloneSrcInfo"></div>
-        </div>
-
-        <div>
-          <label class="field-row">计费方式
-            <select class="select" id="chargeType">
-              <option value="payg">按量计费</option>
-              <option value="daily">包日</option>
-              <option value="weekly">包周</option>
-              <option value="monthly">包月</option>
-            </select>
-          </label>
-          <label class="field-row">预付费时长 <input class="input" type="number" id="prepayDuration" min="1" max="36"></label>
-          <label class="field-row">数据盘扩容 (GB) <input class="input" type="number" id="expandDisk" min="0" step="1"></label>
-          <label class="field-row">实例名称 (可选) <input class="input" type="text" id="instName" placeholder="自动生成"></label>
           <label class="field-row">抢到即停 <input class="switch" type="checkbox" id="autoStop"></label>
-          <label class="field-row">限定时间段开抢 <input class="switch" type="checkbox" id="grabWindowEn"></label>
-          <label class="field-row">开抢窗口
-            <span class="time-pair">
-              <input class="input input--time" type="time" id="grabStart">
-              <span>至</span>
-              <input class="input input--time" type="time" id="grabEnd">
-            </span>
-          </label>
+          <label class="field-row">限定时间段 <input class="switch" type="checkbox" id="grabWindowEn"></label>
+
+          <div class="collapse" id="windowCollapse">
+            <div class="collapse-inner">
+              <label class="field-row">开抢窗口
+                <span class="time-pair">
+                  <input class="input input--time" type="time" id="grabStart">
+                  <span>至</span>
+                  <input class="input input--time" type="time" id="grabEnd">
+                </span>
+              </label>
+            </div>
+          </div>
+
+          <button class="acc-trigger" id="accOrderMore" type="button" aria-expanded="false" style="margin-top:6px">
+            <span>更多实例选项</span>
+            <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div class="collapse" id="orderMoreBox">
+            <div class="collapse-inner">
+              <label class="field-row">数据盘扩容 (GB) <input class="input" type="number" id="expandDisk" min="0" step="1"></label>
+              <label class="field-row">实例名称 <input class="input" type="text" id="instName" placeholder="自动生成"></label>
+            </div>
+          </div>
         </div>
       </div>
     </div>
 
-    <!-- Drawer Tab 2: Settings & Account -->
-    <div class="drawer-pane" id="dPaneSettings">
-      <div class="group">
-        <div class="group-head"><span class="group-title">AutoDL 账号</span></div>
-        <div class="token-row">
-          <button class="btn btn--sm" id="btnLoginAdl" type="button">打开登录页</button>
-          <button class="btn btn--sm btn--primary" id="btnAutoTok" type="button">读取浏览器 Token</button>
-        </div>
-        <div class="note-line" id="autoTokHint"></div>
-        <input class="input input--full" type="text" id="tokenIn" placeholder="粘贴 Token 后回车保存">
-        <details class="disclosure">
-          <summary>控制台 / 书签导入</summary>
-          <div class="code-box" id="consoleCode" title="点击复制"></div>
-          <a class="bm-link" id="bmLink" href="#">拖至书签栏导入 Token</a>
-        </details>
+    <!-- 5. Notifications & Instance Boot (Compact) -->
+    <div class="group">
+      <div class="group-head">
+        <span class="group-title">提醒与开机</span>
+        <button class="btn btn--sm btn--ghost" id="btnTestAlarm" type="button">测试</button>
       </div>
+      <div>
+        <label class="field-row">声音报警 <input class="switch" type="checkbox" id="notifySound"></label>
+        <label class="field-row">关机实例可开机提醒 <input class="switch" type="checkbox" id="watchBoot"></label>
+        <label class="field-row">可开机时自动开机 <input class="switch" type="checkbox" id="autoPowerOn"></label>
+      </div>
+      <input class="input input--full" type="text" id="webhook" placeholder="Webhook 模板，如 https://.../{msg}">
 
-      <div class="group">
-        <div class="group-head">
-          <span class="group-title">报警通知</span>
-          <button class="btn btn--sm" id="btnTestAlarm" type="button">测试报警</button>
-        </div>
-        <div>
-          <label class="field-row">声音报警 <input class="switch" type="checkbox" id="notifySound"></label>
-          <label class="field-row">余额低于 (元, 0关闭) <input class="input" type="number" id="lowBalance" min="0" step="1"></label>
-        </div>
-        <input class="input input--full" type="text" id="webhook" placeholder="Webhook 模板，如 https://.../{msg}">
-        <details class="disclosure">
-          <summary>高级报警参数</summary>
-          <label class="field-row">报警模式
-            <select class="select" id="alertMode">
-              <option value="first">卡型从无到有</option>
-              <option value="new">每台新空闲机器</option>
-            </select>
-          </label>
+      <button class="acc-trigger" id="accAdvNotify" type="button" aria-expanded="false">
+        <span>高级参数</span>
+        <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+      </button>
+      <div class="collapse allow-overflow" id="advNotifyBox">
+        <div class="collapse-inner">
+          <div class="field-row">
+            <span>报警模式</span>
+            <div class="cselect" id="csAlertMode"></div>
+          </div>
           <label class="field-row">报警冷却 (秒) <input class="input" type="number" id="alertCooldown" min="0" max="3600"></label>
           <label class="field-row">响铃时长 (秒, 0不停) <input class="input" type="number" id="alarmDuration" min="0" max="600"></label>
-        </details>
-      </div>
-
-      <div class="group">
-        <div class="group-head"><span class="group-title">实例开机监控</span></div>
-        <div>
-          <label class="field-row">宿主机空卡可开机提醒 <input class="switch" type="checkbox" id="watchBoot"></label>
-          <label class="field-row">可开机时自动开机 <input class="switch" type="checkbox" id="autoPowerOn"></label>
+          <label class="field-row">余额预警 (元, 0关闭) <input class="input" type="number" id="lowBalance" min="0" step="1"></label>
+          <label class="field-row">在线校验缓存 (秒) <input class="input" type="number" id="verifyTtl" min="0" max="120"></label>
         </div>
       </div>
     </div>
