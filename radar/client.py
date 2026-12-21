@@ -213,6 +213,11 @@ class AutoDLClient:
                     "start_mode": item.get("start_mode") or "",
                     "bootable": item.get("status") == "shutdown" and (idle_amt or 0) >= req_amt,
                     "data_disk_used": (item.get("usage_info") or {}).get("data_disk_used_size") or 0,
+                    "private_image_uuid": item.get("private_image_uuid") or "",
+                    "reproduction_uuid": item.get("reproduction_uuid") or "",
+                    "reproduction_id": item.get("reproduction_id") or 0,
+                    "cg_application_uuid": item.get("cg_application_uuid") or "",
+                    "cg_application_info": item.get("cg_application_info") or {},
                 }
             )
         return items
@@ -223,25 +228,43 @@ class AutoDLClient:
         snap = (self.request(f"api/v1/instance/snapshot?instance_uuid={q}").get("data") or {})
         img = snap.get("image") or {}
         used = (detail.get("usage_info") or {}).get("data_disk_used_size") or 0
+        priv_uuid = img.get("private_image_uuid") or ""
+        repro_uuid = img.get("reproduction_uuid") or ""
+        repro_id = img.get("reproduction_id") or 0
+        cg_uuid = snap.get("cg_application_uuid") or ""
+        cg_info = snap.get("cg_application_info") or {}
         try:
             for inst in self.list_instances():
                 if inst["uuid"] == uuid:
                     used = max(used, inst.get("data_disk_used") or 0)
+                    priv_uuid = priv_uuid or inst.get("private_image_uuid") or ""
+                    repro_uuid = repro_uuid or inst.get("reproduction_uuid") or ""
+                    repro_id = repro_id or inst.get("reproduction_id") or 0
+                    cg_uuid = cg_uuid or inst.get("cg_application_uuid") or ""
+                    if not cg_info and inst.get("cg_application_info"):
+                        cg_info = inst["cg_application_info"]
         except Exception:
             pass
         fw = f"{img.get('framework_name') or ''} {img.get('framework_version') or ''}".strip()
+        if not fw:
+            fw = img.get("image_name") or ""
         return {
             "uuid": detail.get("instance_uuid") or uuid,
             "name": detail.get("instance_name") or "",
             "status": detail.get("status") or "",
             "base_image_uuid": img.get("base_image_uuid") or "",
+            "private_image_uuid": priv_uuid,
+            "reproduction_uuid": repro_uuid,
+            "reproduction_id": repro_id,
+            "cg_application_uuid": cg_uuid,
+            "cg_application_info": cg_info,
             "cuda": str(img.get("cuda_version") or ""),
             "cpu_arch": img.get("cpu_arch") or snap.get("cpu_arch") or "",
             "chip_corp": img.get("chip_corp") or snap.get("chip_corp") or "",
             "data_disk_used": used,
             "expand_data_disk_size": detail.get("data_disk_expand_size") or 0,
             "framework": fw,
-            "image_type": img.get("image_type") or "",
+            "image_type": img.get("image_type") or snap.get("image_type") or "",
         }
 
     def create_instance(self, machine_id: str, gpu_num: int, cfg: Dict[str, Any]) -> Dict[str, Any]:
@@ -298,12 +321,12 @@ class AutoDLClient:
                 "machine_id": machine_id,
                 "charge_type": charge_type,
                 "req_gpu_amount": gpu_num,
-                "base_image_uuid": src["base_image_uuid"],
-                "private_image_uuid": "",
-                "reproduction_uuid": "",
-                "reproduction_id": 0,
-                "cg_application_uuid": "",
-                "cg_application_info": {},
+                "base_image_uuid": src.get("base_image_uuid") or "",
+                "private_image_uuid": src.get("private_image_uuid") or "",
+                "reproduction_uuid": src.get("reproduction_uuid") or "",
+                "reproduction_id": src.get("reproduction_id") or 0,
+                "cg_application_uuid": src.get("cg_application_uuid") or "",
+                "cg_application_info": src.get("cg_application_info") or {},
                 "instance_name": cfg.get("instance_name") or "",
                 "expand_data_disk": disk_bytes,
                 "copy_data_disk_after_clone": bool(cfg.get("clone_copy_data_disk", True)),

@@ -597,7 +597,12 @@ class RadarEngine:
         if src["status"] != "shutdown":
             self.log(f"克隆源实例未关机({src['status']})，跳过本轮")
             return
-        if not src["base_image_uuid"]:
+        if not (
+            src.get("base_image_uuid")
+            or src.get("private_image_uuid")
+            or src.get("reproduction_uuid")
+            or src.get("cg_application_uuid")
+        ):
             self.log("克隆源镜像信息缺失，跳过本轮")
             return
 
