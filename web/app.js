@@ -395,72 +395,80 @@
     return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><polyline points="${coords}" fill="none" stroke="var(--emerald)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   }
 
-  /* ---------- GPU & Region Chips ---------- */
+  /* ---------- Single Region -> Single GPU Selector ---------- */
+  let selectedRegionName = '';
+
   function updateSelectionCounters() {
-    const gCnt = (cfg.gpu_names || []).length;
-    $('gpuSelCount').textContent = String(gCnt);
-    $('gpuSelCount').className = 'count-pill' + (gCnt ? '' : ' is-zero');
-    $('navGpuBadge').textContent = gCnt ? String(gCnt) : '';
-
-    const rCnt = document.querySelectorAll('#regionChips .chip.is-sel').length;
-    $('regSelCount').textContent = rCnt ? `${rCnt} 区` : '全部';
-    $('regSelCount').className = 'count-pill' + (rCnt ? '' : ' is-zero');
+    const regEl = $('regSelName');
+    if (regEl) {
+      regEl.textContent = selectedRegionName || '未选择';
+      regEl.className = 'count-pill' + (selectedRegionName ? '' : ' is-zero');
+    }
+    const curGpu = (cfg.gpu_names && cfg.gpu_names[0]) || '';
+    const gpuEl = $('gpuSelName');
+    if (gpuEl) {
+      gpuEl.textContent = curGpu || '未选择';
+      gpuEl.className = 'count-pill' + (curGpu ? '' : ' is-zero');
+    }
+    const lbl = $('btnDrawerLabel');
+    if (lbl) {
+      if (selectedRegionName && curGpu) lbl.textContent = `${selectedRegionName} · ${curGpu}`;
+      else if (selectedRegionName) lbl.textContent = selectedRegionName;
+      else lbl.textContent = '配置';
+    }
   }
-
-  $('gpuSearch').oninput = () => {
-    const q = $('gpuSearch').value.trim().toLowerCase();
-    document.querySelectorAll('#gpuChips .chip').forEach(el => {
-      el.style.display = !q || el.dataset.g.toLowerCase().includes(q) ? '' : 'none';
-    });
-  };
-
-  $('btnClearGpu').onclick = async () => {
-    document.querySelectorAll('#gpuChips .chip.is-sel').forEach(el => el.classList.remove('is-sel'));
-    await save({ gpu_names: [] });
-    updateSelectionCounters();
-    refresh();
-  };
-
-  $('btnClearReg').onclick = async () => {
-    document.querySelectorAll('#regionChips .chip.is-sel').forEach(el => el.classList.remove('is-sel'));
-    await save({ region_sign_list: [] });
-    updateSelectionCounters();
-    await loadGpuTypes();
-    refresh();
-  };
 
   let gpuLoadSeq = 0;
   async function loadGpuTypes() {
     const seq = ++gpuLoadSeq;
     const regs = cfg.region_sign_list || [];
-    const qs = regs.length ? ('?regions=' + encodeURIComponent(regs.join(','))) : '';
-    let r;
-    try { r = await api('/api/gpu_types' + qs); } catch (_) { r = {}; }
-    if (seq !== gpuLoadSeq) return;
-    const list = (r.data || []).sort((a, b) => (b.gpu_rank || 0) - (a.gpu_rank || 0));
-    if (!list.length) {
-      $('gpuChips').innerHTML = regs.length
-        ? '<span class="note-line">所选区域暂无可用卡型</span>'
-        : '<span class="note-line">卡型加载失败</span>';
+    if (!regs.length) {
+      $('gpuChips').innerHTML = '<span class="note-line">请先在上方选择一个地区</span>';
+      if ((cfg.gpu_names || []).length) {
+        await save({ gpu_names: [] });
+      }
       updateSelectionCounters();
       return;
     }
-    const availSet = new Set(list.map(g => g.gpu_name));
-    const prevSel = cfg.gpu_names || [];
-    const keptSel = prevSel.filter(g => availSet.has(g));
-    if (keptSel.length !== prevSel.length) {
-      await save({ gpu_names: keptSel });
+
+    $('gpuChips').innerHTML = '<span class="note-line">正在加载该地区卡型...</span>';
+    const qs = '?regions=' + encodeURIComponent(regs.join(','));
+    let r;
+    try { r = await api('/api/gpu_types' + qs); } catch (_) { r = {}; }
+    if (seq !== gpuLoadSeq) return;
+
+    const list = (r.data || []).sort((a, b) => (b.gpu_rank || 0) - (a.gpu_rank || 0));
+    if (!list.length) {
+      $('gpuChips').innerHTML = '<span class="note-line">该地区暂无可用卡型</span>';
+      if ((cfg.gpu_names || []).length) {
+        await save({ gpu_names: [] });
+      }
+      updateSelectionCounters();
+      return;
     }
+
+    const availSet = new Set(list.map(g => g.gpu_name));
+    const curGpu = (cfg.gpu_names || []).find(g => availSet.has(g)) || '';
+    const nextNames = curGpu ? [curGpu] : [];
+    if (JSON.stringify(cfg.gpu_names || []) !== JSON.stringify(nextNames)) {
+      await save({ gpu_names: nextNames });
+    }
+
     $('gpuChips').innerHTML = list.map(g => (
       `<button type="button" class="chip" data-g="${esc(g.gpu_name)}">${esc(g.gpu_name)}<span class="chip-cnt"></span></button>`
     )).join('');
-    const q = $('gpuSearch').value.trim().toLowerCase();
+
     document.querySelectorAll('#gpuChips .chip').forEach(el => {
-      if ((cfg.gpu_names || []).includes(el.dataset.g)) el.classList.add('is-sel');
-      if (q && !el.dataset.g.toLowerCase().includes(q)) el.style.display = 'none';
+      if (el.dataset.g === curGpu) el.classList.add('is-sel');
       el.onclick = async () => {
-        el.classList.toggle('is-sel');
-        await save({ gpu_names: [...document.querySelectorAll('#gpuChips .chip.is-sel')].map(x => x.dataset.g) });
+        const already = el.classList.contains('is-sel');
+        document.querySelectorAll('#gpuChips .chip.is-sel').forEach(x => x.classList.remove('is-sel'));
+        let chosen = [];
+        if (!already) {
+          el.classList.add('is-sel');
+          chosen = [el.dataset.g];
+        }
+        await save({ gpu_names: chosen });
         updateSelectionCounters();
         refresh();
       };
@@ -476,24 +484,44 @@
       if (!byName.has(x.region_name)) byName.set(x.region_name, []);
       byName.get(x.region_name).push(x.region_sign);
     });
+    if (!byName.size) {
+      $('regionChips').innerHTML = '<span class="note-line">地区加载失败</span>';
+      return;
+    }
+
     $('regionChips').innerHTML = [...byName].map(([name, signs]) => (
-      `<button type="button" class="chip" data-r="${signs.join(',')}" title="${signs.join(', ')}">${esc(name)}<span class="chip-cnt">${signs.length > 1 ? signs.length : ''}</span></button>`
+      `<button type="button" class="chip" data-name="${esc(name)}" data-r="${signs.join(',')}" title="${signs.join(', ')}">${esc(name)}<span class="chip-cnt">${signs.length > 1 ? signs.length : ''}</span></button>`
     )).join('');
+
+    // 回显唯一选中地区（如果旧配置存了多个地区，只保留命中的第一个）
+    selectedRegionName = '';
+    const savedSigns = cfg.region_sign_list || [];
+    let matchedEl = null;
     document.querySelectorAll('#regionChips .chip').forEach(el => {
       const signs = el.dataset.r.split(',');
-      if (signs.every(s => (cfg.region_sign_list || []).includes(s))) el.classList.add('is-sel');
+      if (!matchedEl && savedSigns.length && signs.some(s => savedSigns.includes(s))) {
+        matchedEl = el;
+      }
       el.onclick = async () => {
-        el.classList.toggle('is-sel');
-        const set = new Set();
-        document.querySelectorAll('#regionChips .chip.is-sel').forEach(x => {
-          x.dataset.r.split(',').forEach(s => set.add(s));
-        });
-        await save({ region_sign_list: [...set] });
+        if (el.classList.contains('is-sel')) return;
+        document.querySelectorAll('#regionChips .chip.is-sel').forEach(x => x.classList.remove('is-sel'));
+        el.classList.add('is-sel');
+        selectedRegionName = el.dataset.name;
+        await save({ region_sign_list: el.dataset.r.split(',') });
         updateSelectionCounters();
         await loadGpuTypes();
         refresh();
       };
     });
+
+    if (matchedEl) {
+      matchedEl.classList.add('is-sel');
+      selectedRegionName = matchedEl.dataset.name;
+      const canonical = matchedEl.dataset.r.split(',');
+      if (JSON.stringify(savedSigns) !== JSON.stringify(canonical)) {
+        await save({ region_sign_list: canonical });
+      }
+    }
     updateSelectionCounters();
   }
 
@@ -861,9 +889,9 @@
       showCloneSrc();
     }
 
-    // Live Per-GPU Filter Strip (only shown when there are idle GPUs)
+    // Live Per-GPU Filter Strip (only useful when multiple GPU types exist)
     const strip = $('gpuStrip');
-    if (s.summary.length) {
+    if (s.summary.length > 1) {
       strip.classList.add('is-show');
       strip.innerHTML = s.summary.map(g => (
         `<button type="button" class="gpu-tile${activeGpuFilter === g.gpu_name ? ' is-active' : ''}" data-gpu="${esc(g.gpu_name)}">
@@ -1016,7 +1044,8 @@
       applyConfig();
     } catch (_) {}
 
-    await Promise.all([loadGpuTypes(), loadRegions(), loadImages(), loadInstances(), fetchBalance()]);
+    await loadRegions();
+    await Promise.all([loadGpuTypes(), loadImages(), loadInstances(), fetchBalance()]);
     refresh();
     requestAnimationFrame(syncSegThumb);
     setInterval(refresh, 1500);
