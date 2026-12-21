@@ -1,0 +1,182 @@
+# -*- coding: utf-8 -*-
+"""本地 HTTP 服务与静态资源托管。"""
+
+import json
+import os
+import urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Dict
+
+from .engine import RadarEngine
+
+STATIC_MIME: Dict[str, str] = {
+    "/": ("index.html", "text/html"),
+    "/index.html": ("index.html", "text/html"),
+    "/tokens.css": ("tokens.css", "text/css"),
+    "/styles.css": ("styles.css", "text/css"),
+    "/app.js": ("app.js", "application/javascript"),
+}
+
+
+def make_handler(engine: RadarEngine, web_dir: str, port: int):
+    allowed_hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
+    allowed_origins = {
+        "https://www.autodl.com",
+        f"http://127.0.0.1:{port}",
+        f"http://localhost:{port}",
+    }
+
+    class RadarHandler(BaseHTTPRequestHandler):
+        def _host_ok(self) -> bool:
+            return self.headers.get("Host", "") in allowed_hosts
+
+        def _cors_origin(self):
+            origin = self.headers.get("Origin")
+            return origin if origin in allowed_origins else None
+
+        def _origin_ok(self) -> bool:
+            origin = self.headers.get("Origin")
+            return origin is None or origin in allowed_origins
+
+        def _send_bytes(self, status: int, data: bytes, ctype: str) -> None:
+            self.send_response(status)
+            self.send_header("Content-Type", f"{ctype}; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            origin = self._cors_origin()
+            if origin:
+                self.send_header("Access-Control-Allow-Origin", origin)
+                self.send_header("Vary", "Origin")
+            self.end_headers()
+            self.wfile.write(data)
+
+        def _send_json(self, obj, status: int = 200) -> None:
+            raw = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+            self._send_bytes(status, raw, "application/json")
+
+        def _read_json(self) -> Dict:
+            length = int(self.headers.get("Content-Length") or 0)
+            if length > (1 << 20):
+                raise ValueError("body too large")
+            return json.loads(self.rfile.read(length) or b"{}")
+
+        def log_message(self, *args) -> None:
+            pass
+
+        def do_OPTIONS(self) -> None:
+            self.send_response(204)
+            origin = self._cors_origin()
+            if origin:
+                self.send_header("Access-Control-Allow-Origin", origin)
+                self.send_header("Vary", "Origin")
+                self.send_header("Access-Control-Allow-Methods", "GET,POST,OPTIONS")
+                self.send_header("Access-Control-Allow-Headers", "Content-Type,Authorization")
+                self.send_header("Access-Control-Allow-Private-Network", "true")
+            self.end_headers()
+
+        def do_GET(self) -> None:
+            if not self._host_ok():
+                self._send_bytes(403, b"forbidden host", "text/plain")
+                return
+            parsed = urllib.parse.urlparse(self.path)
+            path = parsed.path
+
+            if path in ("/", "/index.html"):
+                tok = (urllib.parse.parse_qs(parsed.query).get("token") or [""])[0].strip()
+                if tok:
+                    engine.store.set_token(tok)
+                    engine.log("已从浏览器导入 Token")
+                    self.send_response(302)
+                    self.send_header("Location", "/")
+                    self.end_headers()
+                    return
+
+            if path in STATIC_MIME:
+                filename, ctype = STATIC_MIME[path]
+                file_path = os.path.join(web_dir, filename)
+                if not os.path.isfile(file_path):
+                    self._send_bytes(404, b"asset missing", "text/plain")
+                    return
+                with open(file_path, "rb") as f:
+                    self._send_bytes(200, f.read(), ctype)
+                return
+
+            if path == "/api/state":
+                self._send_json(engine.build_state_payload())
+            elif path == "/api/gpu_types":
+                try:
+                    self._send_json(engine.client.list_gpu_types())
+                except Exception as exc:
+                    self._send_json({"code": "Error", "msg": str(exc)})
+            elif path == "/api/regions":
+                try:
+                    self._send_json(engine.client.list_public_regions())
+                except Exception as exc:
+                    self._send_json({"code": "Error", "msg": str(exc)})
+            elif path == "/api/images":
+                try:
+                    self._send_json(engine.client.list_images())
+                except Exception as exc:
+                    self._send_json({"code": "Error", "msg": str(exc)})
+            elif path == "/api/balance":
+                try:
+                    self._send_json(engine.client.get_wallet())
+                except Exception as exc:
+                    self._send_json({"code": "Error", "msg": str(exc)})
+            elif path == "/api/instances":
+                try:
+                    engine.refresh_instances(0.0)
+                    self._send_json({"code": "Success", "data": list(engine.instances)})
+                except Exception as exc:
+                    self._send_json({"code": "Error", "msg": str(exc)})
+            elif path == "/api/clone_source":
+                u = (urllib.parse.parse_qs(parsed.query).get("uuid") or [""])[0].strip()
+                try:
+                    if not u:
+                        raise RuntimeError("missing uuid")
+                    self._send_json({"code": "Success", "data": engine.get_clone_source(u, ttl=5.0)})
+                except Exception as exc:
+                    self._send_json({"code": "Error", "msg": str(exc)})
+            elif path == "/api/auto_token":
+                self._send_json(engine.import_browser_token())
+            else:
+                self._send_bytes(404, b"not found", "text/plain")
+
+        def do_POST(self) -> None:
+            path = self.path.split("?")[0]
+            if not self._host_ok():
+                self._send_bytes(403, b"forbidden host", "text/plain")
+                return
+            if not self._origin_ok():
+                self._send_bytes(403, b"forbidden origin", "text/plain")
+                return
+            try:
+                body = self._read_json()
+            except Exception:
+                body = {}
+
+            if path == "/api/config":
+                engine.store.update(body)
+                self._send_json({"ok": True})
+            elif path == "/api/control":
+                act = body.get("action")
+                if act == "start":
+                    engine.start_monitoring()
+                elif act == "stop":
+                    engine.stop_monitoring()
+                self._send_json({"ok": True, "running": engine.running})
+            elif path == "/api/clone":
+                mid = str(body.get("machine_id") or "").strip()
+                self._send_json(engine.manual_clone(mid))
+            elif path == "/api/power_on":
+                u = str(body.get("instance_uuid") or "").strip()
+                self._send_json(engine.manual_power_on(u))
+            else:
+                self._send_bytes(404, b"not found", "text/plain")
+
+    return RadarHandler
+
+
+def create_http_server(engine: RadarEngine, web_dir: str, port: int) -> ThreadingHTTPServer:
+    handler = make_handler(engine, web_dir, port)
+    return ThreadingHTTPServer(("127.0.0.1", port), handler)

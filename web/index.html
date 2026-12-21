@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="AutoDL Radar 本地 GPU 空闲监控与抢卡工作台">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23201c19'/%3E%3Ctext x='32' y='43' font-size='26' font-weight='700' fill='%23faf8f5' text-anchor='middle' font-family='Arial'%3EAR%3C/text%3E%3C/svg%3E">
+<title>AutoDL Radar</title>
+<link rel="stylesheet" href="/tokens.css">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true">AR</span>
+      <span class="brand-name">AutoDL Radar</span>
+    </a>
+
+    <div class="status-strip" role="status" aria-live="polite">
+      <span class="state-tag" id="runState">已停止</span>
+      <span class="state-tag" id="tokState">Token 检测中</span>
+      <span class="state-tag" id="balState" style="display:none"></span>
+      <span class="state-tag" id="pollState" style="display:none"></span>
+    </div>
+
+    <div class="topbar-actions">
+      <a class="btn btn--ghost" href="https://www.autodl.com/market/list" target="_blank" rel="noopener">官方市场</a>
+      <button class="btn" id="btnOpenStrategy" type="button">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+        策略配置
+        <span class="btn-badge" id="navGpuBadge"></span>
+      </button>
+      <button class="btn" id="btnOpenSettings" type="button">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>
+        设置
+      </button>
+      <button class="btn btn--ghost btn--icon" id="btnTheme" type="button" aria-label="切换主题">
+        <svg class="icon" id="icoMoon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        <svg class="icon" id="icoSun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="display:none"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+      </button>
+      <button class="btn" id="btnMute" type="button" style="display:none">静音</button>
+      <button class="btn btn--danger" id="btnStop" type="button">停止</button>
+      <button class="btn btn--primary" id="btnStart" type="button">开始监控</button>
+    </div>
+  </div>
+</header>
+
+<main class="workspace">
+  <div class="banner is-warn" id="tokBanner">
+    <span id="tokBannerMsg">未连接 AutoDL 账号</span>
+    <div class="banner-actions">
+      <button class="btn btn--sm" id="btnBannerLogin" type="button">打开登录页</button>
+      <button class="btn btn--sm btn--primary" id="btnBannerAutoTok" type="button">读取浏览器 Token</button>
+      <button class="btn btn--sm" id="btnBannerManual" type="button">手动导入</button>
+    </div>
+  </div>
+
+  <div class="banner" id="alertBanner">
+    <span id="alertBannerMsg"></span>
+    <div class="banner-actions">
+      <button class="btn btn--sm" id="btnDismissAlert" type="button">关闭</button>
+    </div>
+  </div>
+
+  <section aria-label="空闲算力概览">
+    <div class="card-grid" id="statGrid">
+      <div class="gpu-card is-static">
+        <div class="gpu-card-top"><span class="gpu-card-name">待机中</span></div>
+        <div class="gpu-card-figure">--</div>
+        <div class="gpu-card-meta"><span>请先在右侧抽屉选择卡型</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-label="机器与实例列表">
+    <div class="ledger-head">
+      <div class="seg-group" role="tablist">
+        <button class="seg-btn is-on" id="tabMarket" type="button" role="tab" aria-selected="true">
+          空闲机器
+          <span class="seg-count" id="candCount">0</span>
+        </button>
+        <button class="seg-btn" id="tabInst" type="button" role="tab" aria-selected="false">
+          我的实例
+          <span class="seg-count" id="instCount">0</span>
+        </button>
+      </div>
+
+      <div class="ledger-tools">
+        <span class="filter-chip" id="gpuFilterChip" style="display:none">
+          <span id="gpuFilterChipText"></span>
+          <button class="btn btn--sm btn--ghost" id="btnClearGpuFilter" type="button">清除</button>
+        </span>
+        <button class="btn btn--sm btn--ghost" id="btnQuickStrategy" type="button">调整策略</button>
+      </div>
+    </div>
+
+    <div class="view-pane is-on" id="paneMarket">
+      <div class="table-wrap">
+        <table class="spec-table" id="candTable">
+          <thead>
+            <tr>
+              <th>卡型</th>
+              <th>机器</th>
+              <th>区域</th>
+              <th>空闲 / 总卡</th>
+              <th>单价 (元/h)</th>
+              <th>CUDA</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="view-pane" id="paneInst">
+      <div class="table-wrap">
+        <table class="spec-table" id="instTable">
+          <thead>
+            <tr>
+              <th>开机监控</th>
+              <th>克隆源</th>
+              <th>实例</th>
+              <th>卡型</th>
+              <th>机器</th>
+              <th>区域</th>
+              <th>状态</th>
+              <th>主机空闲</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="log-section" aria-label="运行日志">
+    <div class="log-head">
+      <div class="log-head-left">
+        <span class="log-title">运行日志</span>
+        <span class="mono cell-sub" id="logCount">0 条</span>
+      </div>
+      <button class="btn btn--sm btn--ghost" id="btnCopyLog" type="button">复制日志</button>
+    </div>
+    <div class="log-body" id="logs"></div>
+  </section>
+</main>
+
+<!-- Slide-Over Right Drawer -->
+<div class="drawer-backdrop" id="drawerBackdrop"></div>
+<aside class="drawer" id="drawer" aria-label="配置抽屉" aria-hidden="true">
+  <div class="drawer-head">
+    <div class="seg-group" role="tablist">
+      <button class="seg-btn is-on" id="dTabStrategy" type="button" role="tab" aria-selected="true">抢卡策略</button>
+      <button class="seg-btn" id="dTabSettings" type="button" role="tab" aria-selected="false">通知与账号</button>
+    </div>
+    <button class="btn btn--ghost btn--icon" id="btnCloseDrawer" type="button" aria-label="关闭抽屉">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+  </div>
+
+  <div class="drawer-body">
+    <!-- Pane 1: Strategy -->
+    <div class="drawer-pane is-on" id="dPaneStrategy">
+      <div class="drawer-section">
+        <div class="drawer-sec-head">
+          <h2 class="drawer-sec-title">监控卡型</h2>
+          <div class="token-actions">
+            <span class="mono cell-sub" id="gpuSelCount">已选 0</span>
+            <button class="btn btn--sm btn--ghost" id="btnClearGpu" type="button">清空</button>
+          </div>
+        </div>
+        <input type="text" class="input input--full" id="gpuSearch" placeholder="搜索卡型（如 4090 / 5090 / vGPU）">
+        <div class="chip-grid" id="gpuChips">加载中</div>
+      </div>
+
+      <div class="drawer-section">
+        <div class="drawer-sec-head">
+          <h2 class="drawer-sec-title">区域筛选</h2>
+          <div class="token-actions">
+            <span class="mono cell-sub" id="regSelCount">全部公开区域</span>
+            <button class="btn btn--sm btn--ghost" id="btnClearReg" type="button">重置</button>
+          </div>
+        </div>
+        <div class="chip-grid" id="regionChips"></div>
+      </div>
+
+      <div class="drawer-section">
+        <div class="drawer-sec-head">
+          <h2 class="drawer-sec-title">筛选与轮询</h2>
+        </div>
+        <div class="field-list">
+          <label class="field-row">轮询间隔 (秒) <input class="input" type="number" id="interval" min="2" max="60" step="0.5"></label>
+          <label class="field-row">每台最少空闲卡数 <input class="input" type="number" id="reqGpu" min="1" max="8"></label>
+          <label class="field-row">最高单价 (元/时, 0不限) <input class="input" type="number" id="maxPrice" min="0" step="0.1"></label>
+        </div>
+        <details class="disclosure">
+          <summary>高级</summary>
+          <label class="field-row">在线校验缓存 (秒) <input class="input" type="number" id="verifyTtl" min="0" max="120"></label>
+        </details>
+      </div>
+
+      <div class="drawer-section">
+        <div class="drawer-sec-head">
+          <h2 class="drawer-sec-title">触发动作</h2>
+        </div>
+        <div class="armed-strip" id="armedStrip">自动下单已开启</div>
+        <div class="field-list">
+          <label class="field-row">发现后打开创建页 <input class="switch" type="checkbox" id="autoOpen"></label>
+          <label class="field-row">启用自动下单 <input class="switch" type="checkbox" id="autoCreate"></label>
+          <label class="field-row">下单方式
+            <select class="select" id="grabMode">
+              <option value="image">新建实例 (镜像)</option>
+              <option value="clone">克隆已有实例</option>
+            </select>
+          </label>
+        </div>
+
+        <div id="imageBox" class="field-col">
+          <select class="select select--full" id="imageSel"><option value="">选择镜像</option></select>
+        </div>
+
+        <div id="cloneBox" style="display:none">
+          <div class="inline-note" id="cloneSrcPick"></div>
+          <div class="field-list">
+            <label class="field-row">同时克隆数据盘 <input class="switch" type="checkbox" id="cloneDataDisk"></label>
+            <label class="field-row">稀疏文件优化拷贝 <input class="switch" type="checkbox" id="cloneSparse"></label>
+          </div>
+          <div class="inline-note" id="cloneSrcInfo"></div>
+        </div>
+
+        <div class="field-list">
+          <label class="field-row">计费方式
+            <select class="select" id="chargeType">
+              <option value="payg">按量计费</option>
+              <option value="daily">包日</option>
+              <option value="weekly">包周</option>
+              <option value="monthly">包月</option>
+            </select>
+          </label>
+          <label class="field-row">预付费时长 <input class="input" type="number" id="prepayDuration" min="1" max="36"></label>
+          <label class="field-row">数据盘扩容 (GB) <input class="input" type="number" id="expandDisk" min="0" step="1"></label>
+          <label class="field-row">实例名称 (可选) <input class="input" type="text" id="instName" placeholder="自动生成"></label>
+          <label class="field-row">抢到即停 <input class="switch" type="checkbox" id="autoStop"></label>
+          <label class="field-row">限定时间段开抢 <input class="switch" type="checkbox" id="grabWindowEn"></label>
+          <label class="field-row">开抢窗口
+            <span class="time-pair">
+              <input class="input input--time" type="time" id="grabStart">
+              <span>至</span>
+              <input class="input input--time" type="time" id="grabEnd">
+            </span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pane 2: Settings & Account -->
+    <div class="drawer-pane" id="dPaneSettings">
+      <div class="drawer-section">
+        <div class="drawer-sec-head">
+          <h2 class="drawer-sec-title">报警通知</h2>
+          <button class="btn btn--sm" id="btnTestAlarm" type="button">测试报警</button>
+        </div>
+        <div class="field-list">
+          <label class="field-row">声音报警 <input class="switch" type="checkbox" id="notifySound"></label>
+          <label class="field-row">余额低于 (元, 0关闭) <input class="input" type="number" id="lowBalance" min="0" step="1"></label>
+        </div>
+        <div class="field-col">
+          <label for="webhook" class="cell-sub">Webhook 模板 ({msg} 占位)</label>
+          <input class="input input--full" type="text" id="webhook" placeholder="https://.../{msg}">
+        </div>
+        <details class="disclosure">
+          <summary>高级报警参数</summary>
+          <div class="field-list">
+            <label class="field-row">报警模式
+              <select class="select" id="alertMode">
+                <option value="first">卡型从无到有</option>
+                <option value="new">每台新空闲机器</option>
+              </select>
+            </label>
+            <label class="field-row">报警冷却 (秒) <input class="input" type="number" id="alertCooldown" min="0" max="3600"></label>
+            <label class="field-row">响铃时长 (秒, 0不停) <input class="input" type="number" id="alarmDuration" min="0" max="600"></label>
+          </div>
+        </details>
+      </div>
+
+      <div class="drawer-section">
+        <div class="drawer-sec-head">
+          <h2 class="drawer-sec-title">实例开机监控</h2>
+        </div>
+        <div class="field-list">
+          <label class="field-row">宿主机空卡可开机提醒 <input class="switch" type="checkbox" id="watchBoot"></label>
+          <label class="field-row">可开机时自动开机 <input class="switch" type="checkbox" id="autoPowerOn"></label>
+        </div>
+      </div>
+
+      <div class="drawer-section">
+        <div class="drawer-sec-head">
+          <h2 class="drawer-sec-title">AutoDL 账号</h2>
+        </div>
+        <div class="token-actions">
+          <button class="btn btn--sm" id="btnLoginAdl" type="button">打开登录页</button>
+          <button class="btn btn--sm btn--primary" id="btnAutoTok" type="button">读取浏览器 Token</button>
+        </div>
+        <div class="inline-note" id="autoTokHint"></div>
+        <div class="field-col">
+          <label for="tokenIn" class="cell-sub">手动粘贴 Token</label>
+          <input class="input input--full" type="text" id="tokenIn" placeholder="粘贴 Token 后回车保存">
+        </div>
+        <details class="disclosure">
+          <summary>控制台 / 书签导入</summary>
+          <div class="field-col">
+            <div class="code-snippet" id="consoleCode" title="点击复制"></div>
+            <div><a class="bm-drag" id="bmLink" href="#">拖至书签栏导入 Token</a></div>
+          </div>
+        </details>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,106 @@
+:root {
+  /* Terrazzo Off-White Colourway */
+  --color-paper: oklch(96% 0.009 82);
+  --color-paper-2: oklch(92% 0.012 82);
+  --color-paper-3: oklch(87.5% 0.014 80);
+  --color-plate: oklch(99.5% 0.003 82);
+  --color-ink: oklch(16% 0.006 60);
+  --color-ink-2: oklch(29% 0.007 60);
+  --color-muted: oklch(46% 0.01 60);
+  --color-rule: oklch(81% 0.012 80);
+
+  /* Signal & Status */
+  --color-accent: oklch(53% 0.15 38);
+  --color-accent-soft: oklch(92% 0.032 45);
+  --color-accent-ink: oklch(99.5% 0.003 82);
+  --color-focus: oklch(50% 0.16 38);
+
+  --color-ok: oklch(46% 0.13 155);
+  --color-ok-soft: oklch(93% 0.032 155);
+  --color-ok-ink: oklch(99.5% 0.003 82);
+  --color-danger: oklch(51% 0.18 24);
+  --color-danger-soft: oklch(94% 0.032 24);
+  --color-warn: oklch(56% 0.14 72);
+  --color-warn-soft: oklch(94% 0.038 78);
+
+  /* Log Surface (ink band) */
+  --color-log-bg: oklch(15% 0.006 60);
+  --color-log-ink: oklch(86% 0.008 80);
+  --color-log-dim: oklch(58% 0.01 70);
+  --color-log-ok: oklch(74% 0.14 155);
+  --color-log-err: oklch(72% 0.16 24);
+  --color-log-warn: oklch(80% 0.14 78);
+  --color-log-info: oklch(76% 0.11 225);
+
+  --color-backdrop: oklch(14% 0.006 60 / 0.48);
+  --color-selection: oklch(53% 0.15 38 / 0.22);
+  --color-spark-fill: oklch(46% 0.13 155 / 0.14);
+
+  /* Typography */
+  --font-display: "Syne", "PingFang SC", "Microsoft YaHei UI", ui-sans-serif, sans-serif;
+  --font-body: "Onest", "PingFang SC", "Microsoft YaHei UI", ui-sans-serif, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 0.9375rem;
+  --text-md: 1.0625rem;
+  --text-lg: 1.25rem;
+  --text-xl: 2.125rem;
+
+  /* Spacing Scale */
+  --space-2xs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+
+  /* Geometry & Rules */
+  --radius-none: 0px;
+  --rule-hair: 1px;
+  --rule-bar: 2px;
+  --shadow-card: 8px 8px 0 var(--color-paper-3);
+  --shadow-card-hover: 8px 8px 0 var(--color-ink);
+  --shadow-drawer: -12px 0 32px oklch(14% 0.006 60 / 0.18);
+
+  /* Motion */
+  --dur-micro: 120ms;
+  --dur-short: 220ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --container-max: 1400px;
+  --z-drawer-bg: 90;
+  --z-drawer: 100;
+  --z-toast: 120;
+}
+
+[data-theme="dark"] {
+  --color-paper: oklch(14% 0.005 60);
+  --color-paper-2: oklch(18% 0.006 60);
+  --color-paper-3: oklch(24% 0.007 60);
+  --color-plate: oklch(17% 0.006 60);
+  --color-ink: oklch(95% 0.009 80);
+  --color-ink-2: oklch(82% 0.009 80);
+  --color-muted: oklch(64% 0.01 74);
+  --color-rule: oklch(30% 0.008 60);
+
+  --color-accent: oklch(68% 0.14 40);
+  --color-accent-soft: oklch(26% 0.045 40);
+  --color-accent-ink: oklch(14% 0.005 60);
+  --color-focus: oklch(72% 0.15 40);
+
+  --color-ok: oklch(72% 0.14 155);
+  --color-ok-soft: oklch(24% 0.045 155);
+  --color-ok-ink: oklch(14% 0.005 60);
+  --color-danger: oklch(70% 0.16 24);
+  --color-danger-soft: oklch(25% 0.05 24);
+  --color-warn: oklch(76% 0.14 75);
+  --color-warn-soft: oklch(25% 0.045 75);
+
+  --color-log-bg: oklch(11% 0.005 60);
+  --color-backdrop: oklch(8% 0.005 60 / 0.65);
+  --shadow-card: 8px 8px 0 var(--color-paper-3);
+  --shadow-card-hover: 8px 8px 0 var(--color-accent);
+  --shadow-drawer: -12px 0 36px oklch(5% 0.004 60 / 0.5);
+}
