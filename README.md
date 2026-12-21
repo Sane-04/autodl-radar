@@ -1,5 +1,8 @@
 # AutoDL Radar
 
+[![LINUX DO](https://img.shields.io/badge/Community-LINUX%20DO-18181b?style=flat-square)](https://linux.do)
+[![License](https://img.shields.io/badge/License-MIT-10b981?style=flat-square)](LICENSE)
+
 AutoDL 挂机盯卡、自动抢卡的小工具。只要电脑有 Python 就能跑，不用装任何第三方库，打开浏览器就能点点点。
 
 ![主界面](docs/dashboard.png)
@@ -42,6 +45,10 @@ python run.py
 - **区域留空**：代表盯全部公开机房（会自动跳过普通账号租不了的企业专区）。
 - **抢到即停**：默认开启，抢到一台后会自动关掉自动下单，不会一直重复买。
 - **配置文件**：网页里改的所有设置会自动存在本地 `config.json` 里（已加入 `.gitignore`，传代码时不会泄露你的 Token）；完整字段参考 [config.example.json](config.example.json)。
+
+## 社区与交流
+
+有问题、建议或者新想法，欢迎到 [LINUX DO](https://linux.do) 或 GitHub [Issues](https://github.com/Sane-04/autodl-radar/issues) 交流反馈。
 
 ## License
 
