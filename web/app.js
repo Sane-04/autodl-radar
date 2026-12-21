@@ -4,6 +4,8 @@
   const $ = id => document.getElementById(id);
 
   let cfg = {};
+  let isRunning = false;
+  let balanceVal = null;
   let lastAlertSeq = 0;
   let firstLoad = true;
   let audioCtx = null;
@@ -80,7 +82,7 @@
     applyTheme(cur === 'dark' ? 'light' : 'dark');
   };
 
-  /* ---------- Main Tabs ---------- */
+  /* ---------- Main Tabs & Log Collapse ---------- */
   function setMainTab(tab) {
     const isMarket = tab !== 'inst';
     $('tabMarket').classList.toggle('is-on', isMarket);
@@ -95,8 +97,16 @@
   $('tabMarket').onclick = () => setMainTab('market');
   $('tabInst').onclick = () => setMainTab('inst');
   try {
-    const savedTab = localStorage.getItem('radar_tab');
-    if (savedTab === 'inst') setMainTab('inst');
+    if (localStorage.getItem('radar_tab') === 'inst') setMainTab('inst');
+  } catch (_) {}
+
+  $('logHead').onclick = e => {
+    if (e.target.closest('button')) return;
+    const collapsed = $('logCard').classList.toggle('is-collapsed');
+    try { localStorage.setItem('radar_log_collapsed', collapsed ? '1' : '0'); } catch (_) {}
+  };
+  try {
+    if (localStorage.getItem('radar_log_collapsed') === '1') $('logCard').classList.add('is-collapsed');
   } catch (_) {}
 
   /* ---------- Right Drawer ---------- */
@@ -124,13 +134,17 @@
   }
 
   $('btnOpenStrategy').onclick = () => openDrawer('strategy');
-  $('btnQuickStrategy').onclick = () => openDrawer('strategy');
   $('btnOpenSettings').onclick = () => openDrawer('settings');
-  $('btnBannerManual').onclick = () => openDrawer('settings');
+  $('acctPill').onclick = () => openDrawer('settings');
+  $('kpiTarget').onclick = () => openDrawer('strategy');
+  $('kpiIdle').onclick = () => { setMainTab('market'); };
+  $('kpiPrice').onclick = () => openDrawer('strategy');
+  $('kpiInst').onclick = () => { setMainTab('inst'); };
   $('dTabStrategy').onclick = () => setDrawerTab('strategy');
   $('dTabSettings').onclick = () => setDrawerTab('settings');
   $('btnCloseDrawer').onclick = closeDrawer;
   $('drawerBackdrop').onclick = closeDrawer;
+
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && $('drawer').classList.contains('is-open')) closeDrawer();
   });
@@ -177,35 +191,38 @@
   $('btnMute').onclick = stopAlarm;
   $('btnDismissAlert').onclick = () => {
     dismissedKey = curAlertKey;
-    $('alertBanner').classList.remove('is-show');
+    $('alertBar').classList.remove('is-show');
     stopAlarm();
   };
   $('btnTestAlarm').onclick = () => {
     startAlarm();
     desktopNotify('测试通知');
-    showToast('已触发测试报警');
+    showToast('已发送测试报警');
   };
 
   /* ---------- Sparkline ---------- */
-  function sparkline(pts, gpuName) {
+  function sparkline(pts) {
     if (!pts || pts.length < 2) return '';
-    const w = 84;
-    const h = 24;
+    const w = 68;
+    const h = 22;
     const mx = Math.max(...pts, 1);
     const step = w / (pts.length - 1);
     const coords = pts
       .map((v, i) => `${(i * step).toFixed(1)},${(h - 3 - (v / mx) * (h - 6)).toFixed(1)}`)
       .join(' ');
-    return `<svg class="spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(gpuName)} 空闲趋势"><polyline points="0,${h - 2} ${coords} ${w},${h - 2}" fill="var(--color-spark-fill)" stroke="none"/><polyline points="${coords}" fill="none" stroke="var(--color-ok)" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
+    return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><polyline points="${coords}" fill="none" stroke="var(--emerald)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   }
 
-  /* ---------- GPU & Region Chips ---------- */
+  /* ---------- Chips ---------- */
   function updateSelectionCounters() {
     const gCnt = (cfg.gpu_names || []).length;
     $('gpuSelCount').textContent = `已选 ${gCnt}`;
+    $('gpuSelCount').className = 'count-pill' + (gCnt ? '' : ' is-zero');
     $('navGpuBadge').textContent = gCnt ? String(gCnt) : '';
+
     const rCnt = document.querySelectorAll('#regionChips .chip.is-sel').length;
     $('regSelCount').textContent = rCnt ? `已选 ${rCnt} 区` : '全部公开区域';
+    $('regSelCount').className = 'count-pill' + (rCnt ? '' : ' is-zero');
   }
 
   $('gpuSearch').oninput = () => {
@@ -305,9 +322,8 @@
   async function fetchBalance() {
     try {
       const r = await api('/api/balance');
-      if (r.data) {
-        $('balState').textContent = '余额 ¥' + ((r.data.assets || 0) / 1000).toFixed(2);
-        $('balState').style.display = '';
+      if (r.data && r.data.assets != null) {
+        balanceVal = (r.data.assets || 0) / 1000;
       }
     } catch (_) {}
   }
@@ -376,7 +392,8 @@
     $('imageBox').style.display = isClone ? 'none' : '';
     $('prepayDuration').disabled = (cfg.charge_type || 'payg') === 'payg';
     $('grabStart').disabled = $('grabEnd').disabled = !cfg.grab_window_enable;
-    $('armedStrip').classList.toggle('is-on', !!cfg.auto_create);
+    $('actionGroup').classList.toggle('is-armed', !!cfg.auto_create);
+    $('kpiTarget').classList.toggle('is-armed', !!cfg.auto_create);
   }
 
   bindings.forEach(([id, key, conv]) => {
@@ -423,24 +440,24 @@
     $('cloneSrcInfo').textContent = `${d.framework} CUDA ${d.cuda} 数据盘 ${used}G${d.status === 'shutdown' ? '' : ' (未关机)'}`;
   }
 
-  $('statGrid').addEventListener('click', e => {
-    const card = e.target.closest('.gpu-card[data-gpu]');
-    if (!card) return;
-    const g = card.dataset.gpu;
+  $('gpuStrip').addEventListener('click', e => {
+    const tile = e.target.closest('.gpu-tile[data-gpu]');
+    if (!tile) return;
+    const g = tile.dataset.gpu;
     activeGpuFilter = activeGpuFilter === g ? '' : g;
-    updateFilterChip();
+    updateFilterTag();
     refresh();
   });
 
-  function updateFilterChip() {
+  function updateFilterTag() {
     const show = Boolean(activeGpuFilter);
-    $('gpuFilterChip').style.display = show ? '' : 'none';
-    $('gpuFilterChipText').textContent = show ? `筛选: ${activeGpuFilter}` : '';
+    $('gpuFilterTag').style.display = show ? '' : 'none';
+    $('gpuFilterText').textContent = activeGpuFilter;
   }
 
   $('btnClearGpuFilter').onclick = () => {
     activeGpuFilter = '';
-    updateFilterChip();
+    updateFilterTag();
     refresh();
   };
 
@@ -483,33 +500,46 @@
     showToast(r.ok ? '开机指令已发送' : `开机失败: ${r.msg || '未知错误'}`);
   });
 
-  /* ---------- Controls & Token ---------- */
-  $('btnStart').onclick = () => api('/api/control', 'POST', { action: 'start' });
-  $('btnStop').onclick = () => api('/api/control', 'POST', { action: 'stop' }).then(stopAlarm);
-  $('btnLoginAdl').onclick = openAdl;
-  $('btnBannerLogin').onclick = openAdl;
+  /* ---------- Unified Start/Stop & Token ---------- */
+  $('btnToggleRun').onclick = async () => {
+    if (isRunning) {
+      await api('/api/control', 'POST', { action: 'stop' });
+      stopAlarm();
+      showToast('监控已停止');
+    } else {
+      if (!(cfg.gpu_names && cfg.gpu_names.length) && !cfg.watch_boot) {
+        openDrawer('strategy');
+        showToast('请先选择监控卡型');
+        return;
+      }
+      await api('/api/control', 'POST', { action: 'start' });
+      showToast('监控已启动');
+    }
+    refresh();
+  };
 
-  async function triggerAutoToken() {
-    $('autoTokHint').textContent = '扫描浏览器中';
+  $('btnLoginAdl').onclick = openAdl;
+
+  $('btnAutoTok').onclick = async () => {
+    $('autoTokHint').textContent = '扫描浏览器中...';
     const r = await api('/api/auto_token');
     if (r.ok) {
-      $('autoTokHint').textContent = 'Token 已导入';
+      $('autoTokHint').textContent = '已导入 Token';
       showToast('Token 已导入');
+      refresh();
     } else {
-      const msg = r.stale ? '检测到旧 Token 已过期，请重新登录 AutoDL' : '未找到登录态，请先登录或手动粘贴';
+      const msg = r.stale ? '浏览器 Token 已过期，请重新登录 AutoDL' : '未读取到登录态，请先登录或手动粘贴';
       $('autoTokHint').textContent = msg;
       showToast(msg);
     }
-  }
-
-  $('btnAutoTok').onclick = triggerAutoToken;
-  $('btnBannerAutoTok').onclick = triggerAutoToken;
+  };
 
   $('tokenIn').onchange = () => {
     const val = $('tokenIn').value.trim();
     if (val) {
       save({ token: val });
       showToast('Token 已保存');
+      refresh();
     }
     $('tokenIn').value = '';
   };
@@ -519,12 +549,13 @@
     navigator.clipboard.writeText(lastRawLogs.join('\n')).then(() => showToast('已复制日志'));
   };
 
-  /* ---------- Log Rendering ---------- */
+  /* ---------- Logs ---------- */
   function renderLogs(lines) {
     const box = $('logs');
     const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 44;
     lastRawLogs = lines || [];
-    $('logCount').textContent = `${lastRawLogs.length} 条`;
+    $('logCount').textContent = String(lastRawLogs.length);
+    $('logPreview').textContent = lastRawLogs.length ? lastRawLogs[lastRawLogs.length - 1] : '暂无日志';
     if (!lastRawLogs.length) {
       box.innerHTML = '<div class="log-empty">暂无日志</div>';
       return;
@@ -543,41 +574,46 @@
     if (nearBottom) box.scrollTop = box.scrollHeight;
   }
 
-  /* ---------- Periodic Refresh ---------- */
+  /* ---------- Main Refresh Loop ---------- */
   async function refresh() {
     let s;
     try { s = await api('/api/state'); } catch (_) { return; }
     cfg = s.config;
+    isRunning = Boolean(s.running);
 
-    $('runState').textContent = s.running ? '监控中' : '已停止';
-    $('runState').className = 'state-tag' + (s.running ? ' is-ok' : '');
-    $('btnStart').disabled = s.running;
-    $('btnStop').disabled = !s.running;
+    // Unified Run Button
+    const runBtn = $('btnToggleRun');
+    runBtn.className = 'btn ' + (isRunning ? 'btn--running' : 'btn--primary');
+    $('runDot').style.display = isRunning ? '' : 'none';
+    $('runBtnLabel').textContent = isRunning ? '监控中' : '开始监控';
 
+    // Account / Balance Pill
     const tokOk = s.has_token && !s.token_error;
-    $('tokState').textContent = tokOk ? 'Token 正常' : (s.has_token ? 'Token 失效' : '未连接');
-    $('tokState').className = 'state-tag ' + (tokOk ? 'is-ok' : 'is-err');
-
-    const retrySec = (s.retry_at && s.retry_at > s.time) ? Math.ceil(s.retry_at - s.time) : 0;
-    if (retrySec) {
-      $('pollState').textContent = `退避 ${retrySec}s`;
-      $('pollState').className = 'state-tag is-err';
-      $('pollState').style.display = '';
-    } else if (s.last_poll) {
-      $('pollState').textContent = `${fmtTime(s.last_poll)} ${s.poll_ms}ms 已抢 ${s.config.created_count || 0}`;
-      $('pollState').className = 'state-tag';
-      $('pollState').style.display = '';
+    const acctPill = $('acctPill');
+    if (!tokOk) {
+      acctPill.className = 'pill pill--btn is-warn';
+      $('acctText').textContent = s.has_token ? 'Token 失效 · 点击重连' : '未连接账号 · 点击配置';
+    } else if (s.low_balance != null) {
+      acctPill.className = 'pill pill--btn is-err';
+      $('acctText').textContent = `余额 ¥${s.low_balance.toFixed(2)} 偏低`;
     } else {
-      $('pollState').style.display = 'none';
+      acctPill.className = 'pill pill--btn is-ok';
+      $('acctText').textContent = balanceVal != null ? `已连接 · ¥${balanceVal.toFixed(2)}` : '已连接 AutoDL';
     }
 
-    if (s.low_balance != null) {
-      $('balState').textContent = `余额 ¥${s.low_balance.toFixed(2)}`;
-      $('balState').className = 'state-tag is-err';
-      $('balState').style.display = '';
-    } else if ($('balState').textContent) {
-      $('balState').className = 'state-tag';
-      $('balState').style.display = '';
+    // Poll / Backoff Pill
+    const retrySec = (s.retry_at && s.retry_at > s.time) ? Math.ceil(s.retry_at - s.time) : 0;
+    const pollPill = $('pollPill');
+    if (retrySec) {
+      pollPill.textContent = `退避 ${retrySec}s`;
+      pollPill.className = 'pill is-err';
+      pollPill.style.display = '';
+    } else if (s.last_poll) {
+      pollPill.textContent = `${fmtTime(s.last_poll)} · ${s.poll_ms}ms`;
+      pollPill.className = 'pill';
+      pollPill.style.display = '';
+    } else {
+      pollPill.style.display = 'none';
     }
 
     if (firstLoad) {
@@ -593,32 +629,58 @@
       showCloneSrc();
     }
 
-    // Summary Cards
+    // KPI Cards
+    const gNames = cfg.gpu_names || [];
+    $('kpiGpuCount').innerHTML = `${gNames.length}<small>种</small>`;
+    $('kpiGpuSummary').textContent = gNames.length
+      ? `${gNames.slice(0, 3).join(', ')}${gNames.length > 3 ? ` 等${gNames.length}种` : ''}${cfg.auto_create ? ' · 自动下单开' : ''}`
+      : '点击配置目标卡型';
+
+    const totalIdleGpus = s.summary.reduce((acc, g) => acc + (g.idle_gpus || 0), 0);
+    const totalIdleMachs = s.candidates.length;
+    $('kpiIdleGpus').innerHTML = `${totalIdleGpus}<small>卡</small>`;
+    $('kpiIdleSub').textContent = totalIdleMachs ? `${totalIdleMachs} 台在线可抢` : (isRunning ? '持续监控中' : '等待启动监控');
+    $('kpiIdle').classList.toggle('is-live', totalIdleGpus > 0);
+
+    if (s.candidates.length) {
+      const cheapest = s.candidates[0];
+      $('kpiMinPrice').innerHTML = `¥${cheapest.price.toFixed(2)}<small>/h</small>`;
+      $('kpiPriceSub').textContent = `${cheapest.gpu_name} · ${cheapest.region_name}`;
+    } else {
+      $('kpiMinPrice').textContent = '--';
+      $('kpiPriceSub').textContent = cfg.max_price > 0 ? `单价上限 ¥${cfg.max_price}/h` : '单价上限不限';
+    }
+
+    const insts = lastInsts = (s.instances && s.instances.length) ? s.instances : extInsts;
+    const bootableCnt = insts.filter(i => i.bootable).length;
+    $('kpiInstCount').innerHTML = `${insts.length}<small>台</small>`;
+    $('kpiInstSub').textContent = bootableCnt
+      ? `${bootableCnt} 台可开机 · 已抢 ${cfg.created_count || 0} 台`
+      : `已自动抢卡 ${cfg.created_count || 0} 台`;
+
+    // Live Per-GPU Filter Strip
+    const strip = $('gpuStrip');
     if (s.summary.length) {
-      $('statGrid').innerHTML = s.summary.map(g => (
-        `<button type="button" class="gpu-card is-live${activeGpuFilter === g.gpu_name ? ' is-active' : ''}" data-gpu="${esc(g.gpu_name)}">
-          <div class="gpu-card-top">
-            <span class="gpu-card-name">${esc(g.gpu_name)}</span>
-            ${sparkline((s.history || {})[g.gpu_name], g.gpu_name)}
+      strip.classList.add('is-show');
+      strip.innerHTML = s.summary.map(g => (
+        `<button type="button" class="gpu-tile${activeGpuFilter === g.gpu_name ? ' is-active' : ''}" data-gpu="${esc(g.gpu_name)}">
+          <div class="gpu-tile-top">
+            <span class="gpu-tile-name">${esc(g.gpu_name)}</span>
+            ${sparkline((s.history || {})[g.gpu_name])}
           </div>
-          <div class="gpu-card-figure">${g.idle_gpus}<span class="gpu-card-unit">卡空闲</span></div>
-          <div class="gpu-card-meta">
-            <span>${g.idle_machines} 台可用</span>
-            <span class="mono">最低 ¥${g.min_price.toFixed(2)}/h</span>
+          <div class="gpu-tile-bot">
+            <span class="gpu-tile-num">${g.idle_gpus}<small>卡 / ${g.idle_machines}台</small></span>
+            <span class="gpu-tile-price">¥${g.min_price.toFixed(2)}/h</span>
           </div>
         </button>`
       )).join('');
     } else {
-      activeGpuFilter = '';
-      updateFilterChip();
-      const statusText = s.running
-        ? ((cfg.gpu_names && cfg.gpu_names.length) ? '暂无空闲' : '未选卡型')
-        : '已停止';
-      $('statGrid').innerHTML = `<div class="gpu-card is-static">
-        <div class="gpu-card-top"><span class="gpu-card-name">${s.running ? '监控中' : '待机中'}</span></div>
-        <div class="gpu-card-figure">--</div>
-        <div class="gpu-card-meta"><span>${statusText}</span></div>
-      </div>`;
+      strip.classList.remove('is-show');
+      strip.innerHTML = '';
+      if (activeGpuFilter) {
+        activeGpuFilter = '';
+        updateFilterTag();
+      }
     }
 
     document.querySelectorAll('#gpuChips .chip').forEach(el => {
@@ -635,73 +697,71 @@
     candTbody.innerHTML = filteredCands.length
       ? filteredCands.map(c => (
         `<tr>
-          <td><span class="gpu-label">${esc(c.gpu_name)}</span></td>
-          <td><span class="cell-strong">${esc(c.alias)}</span>${c.fresh ? '<span class="tag-new">新</span>' : ''}</td>
+          <td><span class="gpu-badge">${esc(c.gpu_name)}</span></td>
+          <td><span class="name-strong">${esc(c.alias)}</span>${c.fresh ? '<span class="fresh-tag">新</span>' : ''}</td>
           <td>${esc(c.region_name)}</td>
-          <td><span class="idle-num">${c.idle}</span><span class="cell-sub"> / ${c.total_gpu}</span></td>
-          <td class="price-num">¥${c.price.toFixed(3)}</td>
-          <td class="mono cell-sub">${esc(c.cuda)}</td>
-          <td><div class="row-actions">
-            <a class="link-act is-primary" href="https://www.autodl.com/create/${c.region_sign}/${c.machine_id}/${cfg.req_gpu_amount || 1}/payg" target="_blank" rel="noopener">去创建</a>
-            ${cfg.clone_source_uuid ? `<a class="link-act clone-go" href="#" data-m="${esc(c.machine_id)}">克隆</a>` : ''}
+          <td><span class="idle-strong">${c.idle}</span><span class="sub-id"> / ${c.total_gpu}</span></td>
+          <td class="price-strong">¥${c.price.toFixed(3)}</td>
+          <td class="mono sub-id">${esc(c.cuda)}</td>
+          <td><div class="row-acts">
+            <a class="act-link" href="https://www.autodl.com/create/${c.region_sign}/${c.machine_id}/${cfg.req_gpu_amount || 1}/payg" target="_blank" rel="noopener">去创建</a>
+            ${cfg.clone_source_uuid ? `<a class="act-link act-link--alt clone-go" href="#" data-m="${esc(c.machine_id)}">克隆</a>` : ''}
           </div></td>
         </tr>`
       )).join('')
-      : `<tr class="empty-row"><td class="empty-cell" colspan="7">暂无空闲机器</td></tr>`;
+      : `<tr class="empty-row"><td class="empty-cell" colspan="7">
+          <div class="empty-title">${gNames.length ? (isRunning ? '暂无空闲机器，持续监控中' : '监控未启动') : '尚未选择监控卡型'}</div>
+          ${!gNames.length ? '<button class="btn btn--sm btn--primary" id="btnEmptyPick" type="button">选择卡型</button>' : ''}
+        </td></tr>`;
+    const emptyBtn = $('btnEmptyPick');
+    if (emptyBtn) emptyBtn.onclick = () => openDrawer('strategy');
 
     // Instances Table
-    const insts = lastInsts = (s.instances && s.instances.length) ? s.instances : extInsts;
     $('instCount').textContent = String(insts.length);
     const sel = cfg.watch_boot_uuids;
     const instTbody = document.querySelector('#instTable tbody');
     instTbody.innerHTML = insts.length
       ? insts.map(i => {
         const w = sel == null || sel.includes(i.uuid);
-        const stCls = i.status === 'running' ? 'tag-ok' : 'tag-off';
+        const stCls = i.status === 'running' ? 'st-badge is-ok' : 'st-badge';
         const stTxt = i.status === 'shutdown' ? '已关机' : (i.status === 'running' ? '运行中' : esc(i.status));
-        const bootTag = (i.bootable && w) ? ' <span class="tag-ok">可开机</span>' : '';
+        const bootTag = (i.bootable && w) ? ' <span class="st-badge is-ok">可开机</span>' : '';
         const idleCell = i.gpu_idle_num == null
           ? '--'
-          : `<span class="${i.bootable ? 'idle-num' : 'mono'}">${i.gpu_idle_num}</span><span class="cell-sub"> / ${i.gpu_all_num ?? ''}</span>`;
+          : `<span class="${i.bootable ? 'idle-strong' : 'mono'}">${i.gpu_idle_num}</span><span class="sub-id"> / ${i.gpu_all_num ?? ''}</span>`;
         const powerBtn = i.status === 'shutdown'
-          ? `<a class="link-act is-primary power-go" href="#" data-u="${esc(i.uuid)}">开机</a>`
+          ? `<a class="act-link power-go" href="#" data-u="${esc(i.uuid)}">开机</a>`
           : '';
         const isSrc = i.uuid === cfg.clone_source_uuid;
         return `<tr>
           <td><input type="checkbox" class="mini-check boot-w" data-u="${esc(i.uuid)}" ${w ? 'checked' : ''} aria-label="监控开机"></td>
           <td><input type="radio" name="cloneSrc" class="mini-radio clone-src" data-u="${esc(i.uuid)}" ${isSrc ? 'checked' : ''} ${i.status !== 'shutdown' ? 'disabled title="须关机才能克隆"' : ''} aria-label="设为克隆源"></td>
-          <td><div class="cell-strong">${esc(i.name) || '未命名'}</div><div class="mono cell-sub" title="${esc(i.uuid)}">${esc(i.uuid)}</div></td>
-          <td><span class="gpu-label">${esc(i.gpu) || '--'}</span></td>
+          <td><div class="name-strong">${esc(i.name) || '未命名'}</div><div class="mono sub-id" title="${esc(i.uuid)}">${esc(i.uuid)}</div></td>
+          <td><span class="gpu-badge">${esc(i.gpu) || '--'}</span></td>
           <td>${esc(i.machine_alias) || '--'}</td>
           <td>${esc(i.region_name)}</td>
           <td><span class="${stCls}">${stTxt}</span>${bootTag}</td>
           <td class="mono">${idleCell}</td>
-          <td><div class="row-actions">${powerBtn}<a class="link-act" href="https://www.autodl.com/console/instance/list" target="_blank" rel="noopener">控制台</a></div></td>
+          <td><div class="row-acts">${powerBtn}<a class="act-link act-link--alt" href="https://www.autodl.com/console/instance/list" target="_blank" rel="noopener">控制台</a></div></td>
         </tr>`;
       }).join('')
-      : `<tr class="empty-row"><td class="empty-cell" colspan="9">${tokOk ? '暂无实例' : '连接账号后自动加载'}</td></tr>`;
+      : `<tr class="empty-row"><td class="empty-cell" colspan="9"><div class="empty-title">${tokOk ? '暂无实例' : '连接账号后自动加载'}</div></td></tr>`;
     updateSrcPick();
 
-    // Token Banner
-    if (!tokOk) {
-      $('tokBannerMsg').textContent = s.token_error_msg || (s.has_token ? 'Token 已失效' : '未连接 AutoDL 账号');
-      $('tokBanner').classList.add('is-show');
-    } else {
-      $('tokBanner').classList.remove('is-show');
-      if (!prevTokOk) {
-        try { if (adlWin && !adlWin.closed) adlWin.close(); } catch (_) {}
-        try { window.focus(); } catch (_) {}
-        loadImages();
-        loadInstances();
-        fetchBalance();
-        if (!s.running && (s.config.gpu_names || []).length && s.config.monitor_enabled !== false) {
-          api('/api/control', 'POST', { action: 'start' });
-        }
+    // Auto-resume when token arrives
+    if (tokOk && !prevTokOk) {
+      try { if (adlWin && !adlWin.closed) adlWin.close(); } catch (_) {}
+      try { window.focus(); } catch (_) {}
+      loadImages();
+      loadInstances();
+      fetchBalance();
+      if (!s.running && gNames.length && s.config.monitor_enabled !== false) {
+        api('/api/control', 'POST', { action: 'start' });
       }
     }
     prevTokOk = tokOk;
 
-    // Alert Notification & Banner
+    // Alerts
     if (s.alert_seq !== lastAlertSeq && !firstLoad) {
       lastAlertSeq = s.alert_seq;
       const msg = s.alert_msg || (s.summary.length ? s.summary.map(g => `${g.gpu_name} x${g.idle_gpus}`).join(' ') : '');
@@ -724,9 +784,9 @@
         bannerText = s.alert_msg;
       }
     }
-    const ab = $('alertBanner');
-    ab.className = 'banner' + (bannerOk ? ' is-ok' : '') + (bannerText ? ' is-show' : '');
-    $('alertBannerMsg').textContent = bannerText;
+    const ab = $('alertBar');
+    ab.className = 'alert-bar' + (bannerOk ? ' is-ok' : '') + (bannerText ? ' is-show' : '');
+    $('alertBarMsg').textContent = bannerText;
     if (!bannerText) stopAlarm();
 
     renderLogs(s.logs);
@@ -750,9 +810,8 @@
       applyConfig();
     } catch (_) {}
 
-    await Promise.all([loadGpuTypes(), loadRegions(), loadImages(), loadInstances()]);
+    await Promise.all([loadGpuTypes(), loadRegions(), loadImages(), loadInstances(), fetchBalance()]);
     refresh();
-    fetchBalance();
     setInterval(refresh, 1500);
     if ('Notification' in window && Notification.permission === 'default') {
       Notification.requestPermission();
