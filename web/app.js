@@ -701,17 +701,17 @@
   $('btnAutoTok').onclick = async () => {
     const btn = $('btnAutoTok');
     btn.disabled = true;
-    $('autoTokHint').textContent = '扫描浏览器中...';
+    $('autoTokHint').textContent = '正在同步浏览器登录状态...';
     try {
       const r = await api('/api/auto_token');
       if (r.ok) {
-        $('autoTokHint').textContent = '已导入 Token';
-        showToast('Token 已导入');
+        $('autoTokHint').textContent = '已同步登录状态';
+        showToast('账号已连接');
         togglePopover(false);
         await Promise.all([loadImages(), loadInstances(), fetchBalance()]);
         refresh();
       } else {
-        const msg = r.stale ? '浏览器 Token 已过期，请重新登录 AutoDL' : '未读取到登录态，请先登录或手动粘贴';
+        const msg = r.stale ? '浏览器登录已过期，请先点「去官网登录」重新登录' : '未检测到浏览器登录，请先点「去官网登录」';
         $('autoTokHint').textContent = msg;
         showToast(msg);
       }
@@ -798,7 +798,7 @@
     const acctPill = $('acctPill');
     if (!tokOk) {
       acctPill.className = 'pill pill--btn is-warn';
-      $('acctText').textContent = s.has_token ? 'Token 失效' : '未连接账号';
+      $('acctText').textContent = s.has_token ? '登录已失效' : '未登录';
     } else if (s.low_balance != null) {
       acctPill.className = 'pill pill--btn is-err';
       $('acctText').textContent = `¥${s.low_balance.toFixed(2)} 偏低`;

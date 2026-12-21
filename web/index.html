@@ -28,24 +28,26 @@
         <div class="popover" id="acctPopover" role="dialog" aria-label="AutoDL 账号">
           <div class="popover-head">
             <span>AutoDL 账号</span>
-            <button class="btn btn--sm btn--ghost" id="btnLoginAdl" type="button">打开登录页</button>
+            <a class="btn btn--sm btn--ghost" href="https://www.autodl.com/console/homepage/own" target="_blank" rel="noopener">控制台</a>
           </div>
           <div class="row-flex">
-            <button class="btn btn--sm btn--primary" id="btnAutoTok" type="button" style="flex:1">读取浏览器 Token</button>
+            <button class="btn btn--sm btn--primary" id="btnAutoTok" type="button" style="flex:1">同步浏览器登录态</button>
+            <button class="btn btn--sm" id="btnLoginAdl" type="button">去官网登录</button>
           </div>
           <div class="note-line" id="autoTokHint"></div>
-          <div class="row-flex">
-            <input class="input" type="text" id="tokenIn" placeholder="粘贴 Token" style="flex:1;min-width:0">
-            <button class="btn btn--sm" id="btnSaveTok" type="button">保存</button>
-          </div>
           <button class="acc-trigger" id="accTokMore" type="button" aria-expanded="false">
-            <span>控制台 / 书签导入</span>
+            <span>无法自动同步？手动导入</span>
             <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
           </button>
           <div class="collapse" id="tokMoreBox">
-            <div class="collapse-inner">
-              <div class="code-box" id="consoleCode" title="点击复制"></div>
-              <a class="bm-link" id="bmLink" href="#">拖至书签栏导入 Token</a>
+            <div class="collapse-inner" style="display:flex;flex-direction:column;gap:8px;padding-top:8px">
+              <div class="row-flex">
+                <input class="input" type="text" id="tokenIn" placeholder="粘贴开发者 Token" style="flex:1;min-width:0">
+                <button class="btn btn--sm" id="btnSaveTok" type="button">保存</button>
+              </div>
+              <div class="note-line">在 AutoDL 控制台「设置 → 开发者 Token」复制，或把下面按钮拖到书签栏在官网点击：</div>
+              <div><a class="bm-link" id="bmLink" href="#">一键同步 AutoDL 登录</a></div>
+              <div class="code-box" id="consoleCode" title="点击复制" style="margin:0"></div>
             </div>
           </div>
         </div>
