@@ -22,7 +22,7 @@
   let toastTimer = null;
 
   function openAdl() {
-    try { adlWin = window.open('https://www.autodl.com/market/list', '_blank'); }
+    try { adlWin = window.open('https://www.autodl.com/login', '_blank'); }
     catch (_) { adlWin = null; }
   }
 
@@ -699,30 +699,58 @@
   $('btnLoginAdl').onclick = openAdl;
 
   $('btnAutoTok').onclick = async () => {
+    const btn = $('btnAutoTok');
+    btn.disabled = true;
     $('autoTokHint').textContent = '扫描浏览器中...';
-    const r = await api('/api/auto_token');
-    if (r.ok) {
-      $('autoTokHint').textContent = '已导入 Token';
-      showToast('Token 已导入');
-      togglePopover(false);
-      refresh();
-    } else {
-      const msg = r.stale ? '浏览器 Token 已过期，请重新登录 AutoDL' : '未读取到登录态，请先登录或手动粘贴';
-      $('autoTokHint').textContent = msg;
-      showToast(msg);
+    try {
+      const r = await api('/api/auto_token');
+      if (r.ok) {
+        $('autoTokHint').textContent = '已导入 Token';
+        showToast('Token 已导入');
+        togglePopover(false);
+        await Promise.all([loadImages(), loadInstances(), fetchBalance()]);
+        refresh();
+      } else {
+        const msg = r.stale ? '浏览器 Token 已过期，请重新登录 AutoDL' : '未读取到登录态，请先登录或手动粘贴';
+        $('autoTokHint').textContent = msg;
+        showToast(msg);
+      }
+    } finally {
+      btn.disabled = false;
     }
   };
 
-  $('tokenIn').onchange = () => {
+  async function saveManualToken() {
     const val = $('tokenIn').value.trim();
-    if (val) {
-      save({ token: val });
-      showToast('Token 已保存');
-      togglePopover(false);
+    if (!val) { showToast('请先粘贴 Token'); return; }
+    const btn = $('btnSaveTok');
+    btn.disabled = true;
+    $('autoTokHint').textContent = '校验 Token 中...';
+    try {
+      const r = await api('/api/config', 'POST', { token: val });
+      $('tokenIn').value = '';
+      if (r.token_valid) {
+        $('autoTokHint').textContent = 'Token 有效，已连接';
+        showToast('账号已连接');
+        togglePopover(false);
+        await Promise.all([loadImages(), loadInstances(), fetchBalance()]);
+      } else {
+        $('autoTokHint').textContent = 'Token 无效或已过期，请核对后重试';
+        showToast('Token 无效或已过期');
+      }
       refresh();
+    } finally {
+      btn.disabled = false;
     }
-    $('tokenIn').value = '';
-  };
+  }
+
+  $('btnSaveTok').onclick = saveManualToken;
+  $('tokenIn').addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      saveManualToken();
+    }
+  });
 
   $('btnCopyLog').onclick = () => {
     if (!lastRawLogs.length) { showToast('暂无日志'); return; }

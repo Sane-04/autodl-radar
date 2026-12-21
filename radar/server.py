@@ -157,6 +157,16 @@ def make_handler(engine: RadarEngine, web_dir: str, port: int):
 
             if path == "/api/config":
                 engine.store.update(body)
+                if "token" in body:
+                    tok = str(body.get("token") or "").strip()
+                    alive = bool(tok) and engine.client.check_token_alive(tok)
+                    with engine._lock:
+                        engine.token_error = not alive if tok else False
+                        engine.token_error_msg = "" if alive or not tok else "Token 无效或已过期"
+                    if alive:
+                        engine.log("已手动导入有效 Token")
+                    self._send_json({"ok": True, "token_valid": alive})
+                    return
                 self._send_json({"ok": True})
             elif path == "/api/control":
                 act = body.get("action")
