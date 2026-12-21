@@ -169,7 +169,7 @@ def make_handler(engine: RadarEngine, web_dir: str, port: int):
                         engine.log("已手动导入有效 Token")
                     self._send_json({"ok": True, "token_valid": alive})
                     return
-                filter_keys = {"region_sign_list", "gpu_names", "req_gpu_amount", "max_price"}
+                filter_keys = {"targets", "region_sign_list", "gpu_names", "req_gpu_amount", "max_price"}
                 if any(k in body for k in filter_keys):
                     engine.on_filter_changed()
                 self._send_json({"ok": True})

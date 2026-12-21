@@ -12,8 +12,36 @@ from .config import ConfigStore
 from .token_reader import discover_browser_tokens
 
 
+def extract_query_filters(cfg: Dict[str, Any]):
+    """从 targets (地区->卡型映射) 提取查询用的 (gpu_names, region_signs, pair_allowed)。"""
+    targets = cfg.get("targets") or {}
+    if isinstance(targets, dict) and targets:
+        gpus: Set[str] = set()
+        regions: Set[str] = set()
+        pair_allowed: Set[str] = set()
+        for entry in targets.values():
+            if not isinstance(entry, dict):
+                continue
+            r_list = [r for r in (entry.get("region_signs") or []) if r]
+            g_list = [g for g in (entry.get("gpu_names") or []) if g]
+            if not r_list or not g_list:
+                continue
+            regions.update(r_list)
+            gpus.update(g_list)
+            for rs in r_list:
+                for gn in g_list:
+                    pair_allowed.add(f"{rs}|{gn}")
+        return sorted(gpus), sorted(regions), pair_allowed
+    gpus_fb = [g for g in (cfg.get("gpu_names") or []) if g]
+    regs_fb = [r for r in (cfg.get("region_sign_list") or []) if r]
+    return gpus_fb, regs_fb, None
+
+
 def filter_candidates(
-    machines: List[Dict[str, Any]], req_num: int, max_price: float
+    machines: List[Dict[str, Any]],
+    req_num: int,
+    max_price: float,
+    pair_allowed: Optional[Set[str]] = None,
 ) -> List[Dict[str, Any]]:
     candidates = []
     for m in machines:
@@ -23,6 +51,10 @@ def filter_candidates(
             continue
         if m.get("max_instance_num", 0) <= m.get("binding_instance_num", 0):
             continue
+        if pair_allowed is not None:
+            pair_key = f"{m.get('region_sign') or ''}|{m.get('gpu_name') or ''}"
+            if pair_key not in pair_allowed:
+                continue
         price = (m.get("payg_price") or 0) / 1000.0
         if max_price and price > max_price:
             continue
@@ -145,8 +177,9 @@ class RadarEngine:
     def on_filter_changed(self) -> None:
         """筛选条件变更时立即清理不匹配的缓存机器并触发实时刷新。"""
         cfg = self.store.snapshot()
-        gpu_set = set(cfg.get("gpu_names") or [])
-        reg_set = set(cfg.get("region_sign_list") or [])
+        gpu_names, region_signs, pair_allowed = extract_query_filters(cfg)
+        gpu_set = set(gpu_names)
+        reg_set = set(region_signs)
         req_num = int(cfg.get("req_gpu_amount") or 1)
         max_price = float(cfg.get("max_price") or 0)
 
@@ -155,6 +188,7 @@ class RadarEngine:
                 c for c in self.candidates
                 if (not gpu_set or c.get("gpu_name") in gpu_set)
                 and (not reg_set or c.get("region_sign") in reg_set)
+                and (pair_allowed is None or f"{c.get('region_sign') or ''}|{c.get('gpu_name') or ''}" in pair_allowed)
                 and (c.get("idle") or 0) >= req_num
                 and (not max_price or (c.get("price") or 0) <= max_price)
             ]
@@ -188,25 +222,25 @@ class RadarEngine:
             return
         try:
             cfg = self.store.snapshot()
-            gpu_names = cfg.get("gpu_names") or []
+            gpu_names, region_signs, pair_allowed = extract_query_filters(cfg)
             if not cfg.get("token") or not gpu_names:
                 return
             t0 = time.time()
             machines, _ = self.client.fetch_idle_machines(
                 gpu_names,
                 cfg.get("req_gpu_amount") or 1,
-                cfg.get("region_sign_list") or [],
+                region_signs,
             )
             cands = filter_candidates(
                 machines,
                 cfg.get("req_gpu_amount") or 1,
                 float(cfg.get("max_price") or 0),
+                pair_allowed=pair_allowed,
             )
             ttl = float(cfg.get("verify_ttl") or 10)
             verified = [c for c in cands[:15] if self._check_online_cached(c["machine_id"], ttl)]
-            # 二次校验期间若用户又改了条件，放弃写入过期结果
-            latest = self.store.snapshot()
-            if (latest.get("gpu_names") or []) != gpu_names or (latest.get("region_sign_list") or []) != (cfg.get("region_sign_list") or []):
+            latest_g, latest_r, latest_p = extract_query_filters(self.store.snapshot())
+            if latest_g != gpu_names or latest_r != region_signs or latest_p != pair_allowed:
                 return
             summary: Dict[str, Dict[str, Any]] = {}
             for c in verified:
@@ -398,7 +432,7 @@ class RadarEngine:
         idle_hinted = False
         while not stop_ev.is_set():
             cfg = self.store.snapshot()
-            gpu_names = cfg.get("gpu_names") or []
+            gpu_names, region_signs, pair_allowed = extract_query_filters(cfg)
             watch = cfg.get("watch_boot", True)
             if not cfg.get("token") or (not gpu_names and not watch):
                 if not idle_hinted:
@@ -423,12 +457,13 @@ class RadarEngine:
                     machines, _ = self.client.fetch_idle_machines(
                         gpu_names,
                         cfg.get("req_gpu_amount") or 1,
-                        cfg.get("region_sign_list") or [],
+                        region_signs,
                     )
                     cands = filter_candidates(
                         machines,
                         cfg.get("req_gpu_amount") or 1,
                         float(cfg.get("max_price") or 0),
+                        pair_allowed=pair_allowed,
                     )
                     ghosts = 0
                     verified = []

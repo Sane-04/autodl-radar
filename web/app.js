@@ -395,63 +395,141 @@
     return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><polyline points="${coords}" fill="none" stroke="var(--emerald)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   }
 
-  /* ---------- Single Region -> Single GPU Selector ---------- */
-  let selectedRegionName = '';
+  /* ---------- Region-Switched Multi-GPU Target Selector ---------- */
+  let regionMap = new Map(); // region_name -> [region_sign, ...]
+  let viewingRegion = '';
 
-  function updateSelectionCounters() {
-    const regEl = $('regSelName');
-    if (regEl) {
-      regEl.textContent = selectedRegionName || '未选择';
-      regEl.className = 'count-pill' + (selectedRegionName ? '' : ' is-zero');
-    }
-    const curGpu = (cfg.gpu_names && cfg.gpu_names[0]) || '';
-    const gpuEl = $('gpuSelName');
-    if (gpuEl) {
-      gpuEl.textContent = curGpu || '未选择';
-      gpuEl.className = 'count-pill' + (curGpu ? '' : ' is-zero');
+  function getTargets() {
+    return (cfg.targets && typeof cfg.targets === 'object') ? cfg.targets : {};
+  }
+
+  function flattenTargets(targets) {
+    const regSet = new Set();
+    const gpuSet = new Set();
+    Object.values(targets).forEach(entry => {
+      if (!entry || !entry.gpu_names || !entry.gpu_names.length) return;
+      (entry.region_signs || []).forEach(s => regSet.add(s));
+      entry.gpu_names.forEach(g => gpuSet.add(g));
+    });
+    return {
+      region_sign_list: [...regSet],
+      gpu_names: [...gpuSet],
+    };
+  }
+
+  async function commitTargets(nextTargets) {
+    // 清理掉空卡型的地区项
+    const cleaned = {};
+    Object.entries(nextTargets).forEach(([rName, entry]) => {
+      const gpus = (entry && entry.gpu_names || []).filter(Boolean);
+      const signs = (entry && entry.region_signs || []).filter(Boolean);
+      if (gpus.length && signs.length) {
+        cleaned[rName] = { region_signs: signs, gpu_names: gpus };
+      }
+    });
+    const flat = flattenTargets(cleaned);
+    await save({ targets: cleaned, ...flat });
+    renderTargetSelectionUI();
+    refresh();
+  }
+
+  function renderTargetSelectionUI() {
+    const targets = getTargets();
+    const entries = Object.entries(targets);
+    let totalCombos = 0;
+    entries.forEach(([, e]) => { totalCombos += (e.gpu_names || []).length; });
+
+    // 更新地区按钮的浏览态 & 已选卡数角标
+    document.querySelectorAll('#regionChips .chip').forEach(el => {
+      const rName = el.dataset.name;
+      const cnt = (targets[rName] && targets[rName].gpu_names ? targets[rName].gpu_names.length : 0);
+      el.classList.toggle('is-viewing', rName === viewingRegion);
+      el.classList.toggle('has-sel', cnt > 0);
+      el.querySelector('.chip-cnt').textContent = cnt ? String(cnt) : '';
+    });
+
+    // 更新当前浏览地区的卡型高亮
+    const curGpus = new Set((targets[viewingRegion] && targets[viewingRegion].gpu_names) || []);
+    document.querySelectorAll('#gpuChips .chip').forEach(el => {
+      el.classList.toggle('is-sel', curGpus.has(el.dataset.g));
+    });
+
+    // 更新汇总角标与顶栏按钮文案
+    const pill = $('targetSummaryPill');
+    if (pill) {
+      pill.textContent = totalCombos ? `${entries.length} 区 · ${totalCombos} 卡` : '未选';
+      pill.className = 'count-pill' + (totalCombos ? '' : ' is-zero');
     }
     const lbl = $('btnDrawerLabel');
     if (lbl) {
-      if (selectedRegionName && curGpu) lbl.textContent = `${selectedRegionName} · ${curGpu}`;
-      else if (selectedRegionName) lbl.textContent = selectedRegionName;
-      else lbl.textContent = '配置';
+      if (totalCombos === 1) {
+        const [rn, ent] = entries[0];
+        lbl.textContent = `${rn} · ${ent.gpu_names[0]}`;
+      } else if (totalCombos > 1) {
+        lbl.textContent = `配置 · ${entries.length}区${totalCombos}卡`;
+      } else {
+        lbl.textContent = '配置';
+      }
+    }
+
+    // 渲染已选「地区 · 卡型 ×」胶囊条
+    const sumBox = $('selSummary');
+    const tagsBox = $('selTags');
+    if (sumBox && tagsBox) {
+      sumBox.classList.toggle('is-show', totalCombos > 0);
+      const html = [];
+      entries.forEach(([rName, ent]) => {
+        (ent.gpu_names || []).forEach(g => {
+          html.push(
+            `<span class="sel-tag"><span class="sel-tag-reg">${esc(rName)}</span><span>${esc(g)}</span><button type="button" data-r="${esc(rName)}" data-g="${esc(g)}" aria-label="移除">×</button></span>`
+          );
+        });
+      });
+      tagsBox.innerHTML = html.join('');
     }
   }
 
+  $('selTags').addEventListener('click', async e => {
+    const btn = e.target.closest('button[data-r][data-g]');
+    if (!btn) return;
+    const rName = btn.dataset.r;
+    const gName = btn.dataset.g;
+    const next = JSON.parse(JSON.stringify(getTargets()));
+    if (next[rName]) {
+      next[rName].gpu_names = (next[rName].gpu_names || []).filter(x => x !== gName);
+    }
+    await commitTargets(next);
+  });
+
+  $('btnClearTargets').onclick = async () => {
+    await commitTargets({});
+  };
+
   let gpuLoadSeq = 0;
-  async function loadGpuTypes() {
+  async function loadGpuTypesForRegion(rName) {
     const seq = ++gpuLoadSeq;
-    const regs = cfg.region_sign_list || [];
-    if (!regs.length) {
-      $('gpuChips').innerHTML = '<span class="note-line">请先在上方选择一个地区</span>';
-      if ((cfg.gpu_names || []).length) {
-        await save({ gpu_names: [] });
-      }
-      updateSelectionCounters();
+    viewingRegion = rName || '';
+    renderTargetSelectionUI();
+
+    const signs = regionMap.get(viewingRegion) || [];
+    if (!viewingRegion || !signs.length) {
+      $('gpuRegionLabel').textContent = '请选择地区查看卡型';
+      $('gpuChips').innerHTML = '';
       return;
     }
 
-    $('gpuChips').innerHTML = '<span class="note-line">正在加载该地区卡型...</span>';
-    const qs = '?regions=' + encodeURIComponent(regs.join(','));
+    $('gpuRegionLabel').textContent = `${viewingRegion} 可选卡型（可多选）`;
+    $('gpuChips').innerHTML = '<span class="note-line">加载中...</span>';
+
     let r;
-    try { r = await api('/api/gpu_types' + qs); } catch (_) { r = {}; }
+    try { r = await api('/api/gpu_types?regions=' + encodeURIComponent(signs.join(','))); }
+    catch (_) { r = {}; }
     if (seq !== gpuLoadSeq) return;
 
     const list = (r.data || []).sort((a, b) => (b.gpu_rank || 0) - (a.gpu_rank || 0));
     if (!list.length) {
       $('gpuChips').innerHTML = '<span class="note-line">该地区暂无可用卡型</span>';
-      if ((cfg.gpu_names || []).length) {
-        await save({ gpu_names: [] });
-      }
-      updateSelectionCounters();
       return;
-    }
-
-    const availSet = new Set(list.map(g => g.gpu_name));
-    const curGpu = (cfg.gpu_names || []).find(g => availSet.has(g)) || '';
-    const nextNames = curGpu ? [curGpu] : [];
-    if (JSON.stringify(cfg.gpu_names || []) !== JSON.stringify(nextNames)) {
-      await save({ gpu_names: nextNames });
     }
 
     $('gpuChips').innerHTML = list.map(g => (
@@ -459,70 +537,61 @@
     )).join('');
 
     document.querySelectorAll('#gpuChips .chip').forEach(el => {
-      if (el.dataset.g === curGpu) el.classList.add('is-sel');
       el.onclick = async () => {
-        const already = el.classList.contains('is-sel');
-        document.querySelectorAll('#gpuChips .chip.is-sel').forEach(x => x.classList.remove('is-sel'));
-        let chosen = [];
-        if (!already) {
-          el.classList.add('is-sel');
-          chosen = [el.dataset.g];
-        }
-        await save({ gpu_names: chosen });
-        updateSelectionCounters();
-        refresh();
+        const gName = el.dataset.g;
+        const next = JSON.parse(JSON.stringify(getTargets()));
+        const cur = next[viewingRegion] || { region_signs: signs.slice(), gpu_names: [] };
+        const idx = cur.gpu_names.indexOf(gName);
+        if (idx >= 0) cur.gpu_names.splice(idx, 1);
+        else cur.gpu_names.push(gName);
+        next[viewingRegion] = cur;
+        await commitTargets(next);
       };
     });
-    updateSelectionCounters();
+    renderTargetSelectionUI();
   }
 
   async function loadRegions() {
     let r;
     try { r = await api('/api/regions'); } catch (_) { r = {}; }
-    const byName = new Map();
+    regionMap = new Map();
     (r.data || []).forEach(x => {
-      if (!byName.has(x.region_name)) byName.set(x.region_name, []);
-      byName.get(x.region_name).push(x.region_sign);
+      if (!regionMap.has(x.region_name)) regionMap.set(x.region_name, []);
+      regionMap.get(x.region_name).push(x.region_sign);
     });
-    if (!byName.size) {
+    if (!regionMap.size) {
       $('regionChips').innerHTML = '<span class="note-line">地区加载失败</span>';
       return;
     }
 
-    $('regionChips').innerHTML = [...byName].map(([name, signs]) => (
-      `<button type="button" class="chip" data-name="${esc(name)}" data-r="${signs.join(',')}" title="${signs.join(', ')}">${esc(name)}<span class="chip-cnt">${signs.length > 1 ? signs.length : ''}</span></button>`
-    )).join('');
-
-    // 回显唯一选中地区（如果旧配置存了多个地区，只保留命中的第一个）
-    selectedRegionName = '';
-    const savedSigns = cfg.region_sign_list || [];
-    let matchedEl = null;
-    document.querySelectorAll('#regionChips .chip').forEach(el => {
-      const signs = el.dataset.r.split(',');
-      if (!matchedEl && savedSigns.length && signs.some(s => savedSigns.includes(s))) {
-        matchedEl = el;
+    // 兼容迁移旧配置（无 targets 但有 region_sign_list + gpu_names）
+    const existingTargets = getTargets();
+    if (!Object.keys(existingTargets).length && (cfg.gpu_names || []).length) {
+      const savedSigns = cfg.region_sign_list || [];
+      const migrated = {};
+      for (const [name, signs] of regionMap.entries()) {
+        if (savedSigns.length && signs.some(s => savedSigns.includes(s))) {
+          migrated[name] = { region_signs: signs.slice(), gpu_names: (cfg.gpu_names || []).slice() };
+        }
       }
-      el.onclick = async () => {
-        if (el.classList.contains('is-sel')) return;
-        document.querySelectorAll('#regionChips .chip.is-sel').forEach(x => x.classList.remove('is-sel'));
-        el.classList.add('is-sel');
-        selectedRegionName = el.dataset.name;
-        await save({ region_sign_list: el.dataset.r.split(',') });
-        updateSelectionCounters();
-        await loadGpuTypes();
-        refresh();
-      };
-    });
-
-    if (matchedEl) {
-      matchedEl.classList.add('is-sel');
-      selectedRegionName = matchedEl.dataset.name;
-      const canonical = matchedEl.dataset.r.split(',');
-      if (JSON.stringify(savedSigns) !== JSON.stringify(canonical)) {
-        await save({ region_sign_list: canonical });
+      if (Object.keys(migrated).length) {
+        cfg.targets = migrated;
+        await save({ targets: migrated });
       }
     }
-    updateSelectionCounters();
+
+    $('regionChips').innerHTML = [...regionMap.entries()].map(([name, signs]) => (
+      `<button type="button" class="chip" data-name="${esc(name)}" title="${signs.join(', ')}">${esc(name)}<span class="chip-cnt"></span></button>`
+    )).join('');
+
+    document.querySelectorAll('#regionChips .chip').forEach(el => {
+      el.onclick = () => loadGpuTypesForRegion(el.dataset.name);
+    });
+
+    // 默认聚焦到第一个已选地区，否则聚焦第一个地区
+    const firstSelected = Object.keys(getTargets()).find(n => regionMap.has(n));
+    const initialRegion = firstSelected || [...regionMap.keys()][0];
+    await loadGpuTypesForRegion(initialRegion);
   }
 
   async function loadImages() {
@@ -882,7 +951,7 @@
       firstLoad = false;
     }
     syncProgressiveUI();
-    updateSelectionCounters();
+    renderTargetSelectionUI();
 
     if (cfg.grab_mode === 'clone' && cfg.clone_source_uuid && cfg.clone_source_uuid !== lastSrcShown) {
       lastSrcShown = cfg.clone_source_uuid;
@@ -915,8 +984,10 @@
     }
 
     document.querySelectorAll('#gpuChips .chip').forEach(el => {
-      const hit = s.summary.find(x => x.gpu_name === el.dataset.g);
-      el.querySelector('.chip-cnt').textContent = hit ? String(hit.idle_gpus) : '';
+      const hit = s.candidates
+        .filter(c => c.region_name === viewingRegion && c.gpu_name === el.dataset.g)
+        .reduce((acc, c) => acc + (c.idle || 0), 0);
+      el.querySelector('.chip-cnt').textContent = hit ? String(hit) : '';
     });
 
     const gNames = cfg.gpu_names || [];
@@ -986,7 +1057,7 @@
     if (tokOk && !prevTokOk) {
       try { if (adlWin && !adlWin.closed) adlWin.close(); } catch (_) {}
       try { window.focus(); } catch (_) {}
-      loadGpuTypes();
+      if (viewingRegion) loadGpuTypesForRegion(viewingRegion);
       loadImages();
       loadInstances();
       fetchBalance();
@@ -1045,7 +1116,7 @@
     } catch (_) {}
 
     await loadRegions();
-    await Promise.all([loadGpuTypes(), loadImages(), loadInstances(), fetchBalance()]);
+    await Promise.all([loadImages(), loadInstances(), fetchBalance()]);
     refresh();
     requestAnimationFrame(syncSegThumb);
     setInterval(refresh, 1500);

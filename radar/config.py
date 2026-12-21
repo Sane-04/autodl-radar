@@ -15,6 +15,7 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "interval": 3,
     "gpu_names": [],
     "region_sign_list": [],
+    "targets": {},
     "req_gpu_amount": 1,
     "max_price": 0,
     "auto_open_page": True,

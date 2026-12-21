@@ -179,22 +179,23 @@
   </div>
 
   <div class="drawer-body">
-    <!-- 1. Single Region Selector -->
+    <!-- 1. Region-Scoped Multi-GPU Picker -->
     <div class="group">
       <div class="group-head">
-        <span class="group-title">选择地区</span>
-        <span class="count-pill is-zero" id="regSelName">未选择</span>
+        <span class="group-title">按地区选卡</span>
+        <div class="group-tools">
+          <span class="count-pill is-zero" id="targetSummaryPill">未选</span>
+          <button class="btn btn--sm btn--ghost" id="btnClearTargets" type="button">清空</button>
+        </div>
       </div>
       <div class="chip-grid" id="regionChips">加载中</div>
-    </div>
-
-    <!-- 2. Single GPU Selector (Strictly scoped to selected region) -->
-    <div class="group">
-      <div class="group-head">
-        <span class="group-title">选择卡型</span>
-        <span class="count-pill is-zero" id="gpuSelName">未选择</span>
+      <div class="group-head" style="margin-top:4px">
+        <span class="note-line" id="gpuRegionLabel">请选择地区查看卡型</span>
       </div>
-      <div class="chip-grid" id="gpuChips"><span class="note-line">请先选择地区</span></div>
+      <div class="chip-grid" id="gpuChips"></div>
+      <div class="sel-summary" id="selSummary">
+        <div class="sel-tags" id="selTags"></div>
+      </div>
     </div>
 
     <!-- 3. Polling & Filter -->
