@@ -44,7 +44,7 @@ python run.py
 - **轮询间隔**：每隔几秒查一次，默认 3 秒、最低 2 秒，遇到官网限流会自动停一会儿再试。
 - **区域留空**：代表盯全部公开机房（会自动跳过普通账号租不了的企业专区）。
 - **抢到即停**：默认开启，抢到一台后会自动关掉自动下单，不会一直重复买。
-- **配置文件**：网页里改的所有设置会自动存在本地 `config.json` 里（已加入 `.gitignore`，传代码时不会泄露你的 Token）；完整字段参考 [config.example.json](config.example.json)。
+- **配置文件**：网页里改的所有设置会自动存在本地 `config.json` 里；完整字段参考 [config.example.json](config.example.json)。
 
 ## 社区与交流
 
