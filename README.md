@@ -5,9 +5,9 @@
 
 本地多平台 GPU 挂机盯卡、自动抢卡小工具，现已支持 **AutoDL** 与 **智川云 (gpuhome.cc)**。两套平台集成在同一个本地网页里，顶部一键切换，后台各自独立运行、互不干扰。
 
-![主界面](docs/dashboard.png)
+![主界面](docs/preview-main.png)
 
-![右侧配置抽屉](docs/drawer.png)
+![右侧配置抽屉](docs/preview-drawer.png)
 
 ## 能干啥
 
