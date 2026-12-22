@@ -8,10 +8,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Dict
 
 from .engine import RadarEngine
+from . import gpuhome as gp
 
 STATIC_MIME: Dict[str, str] = {
     "/": ("index.html", "text/html"),
     "/index.html": ("index.html", "text/html"),
+    "/gpuhome": ("index.html", "text/html"),
+    "/gpuhome.html": ("index.html", "text/html"),
     "/tokens.css": ("tokens.css", "text/css"),
     "/styles.css": ("styles.css", "text/css"),
     "/app.js": ("app.js", "application/javascript"),
@@ -141,6 +144,32 @@ def make_handler(engine: RadarEngine, web_dir: str, port: int):
                     self._send_json({"code": "Error", "msg": str(exc)})
             elif path == "/api/auto_token":
                 self._send_json(engine.import_browser_token())
+            elif path == "/api/gp/state":
+                try:
+                    self._send_json(gp.get_state())
+                except Exception as exc:
+                    self._send_json({"error": str(exc)})
+            elif path == "/api/gp/meta":
+                try:
+                    force = (urllib.parse.parse_qs(parsed.query).get("force") or [""])[0] == "1"
+                    self._send_json(gp.get_meta(force=force))
+                except Exception as exc:
+                    self._send_json({"gpu_names": [], "datacenters": [], "dc_gpu_map": {}, "error": str(exc)})
+            elif path == "/api/gp/images":
+                try:
+                    self._send_json({"ok": True, "data": gp.get_images()})
+                except Exception as exc:
+                    self._send_json({"ok": False, "msg": str(exc), "data": []})
+            elif path == "/api/gp/instances":
+                try:
+                    self._send_json({"ok": True, "data": gp.refresh_instances(0.0)})
+                except Exception as exc:
+                    self._send_json({"ok": False, "msg": str(exc), "data": []})
+            elif path == "/api/gp/auto_token":
+                try:
+                    self._send_json(gp.auto_import_token())
+                except Exception as exc:
+                    self._send_json({"ok": False, "msg": str(exc)})
             else:
                 self._send_bytes(404, b"not found", "text/plain")
 
@@ -186,6 +215,51 @@ def make_handler(engine: RadarEngine, web_dir: str, port: int):
             elif path == "/api/power_on":
                 u = str(body.get("instance_uuid") or "").strip()
                 self._send_json(engine.manual_power_on(u))
+            elif path == "/api/gp/config":
+                try:
+                    gp.public_config_update(body)
+                    self._send_json({"ok": True})
+                except Exception as exc:
+                    self._send_json({"ok": False, "msg": str(exc)})
+            elif path == "/api/gp/token":
+                tok = str(body.get("token") or "").strip()
+                try:
+                    if not tok or not gp.verify_token(tok):
+                        self._send_json({"ok": False, "msg": "Token 无效或已过期"})
+                    else:
+                        gp.STATE["config"]["token"] = tok
+                        gp.STATE["token_error"] = False
+                        gp.STATE["token_error_msg"] = ""
+                        gp.STATE["balance_ts"] = 0.0
+                        gp.STATE["meta_cache"] = None
+                        gp.save_config()
+                        gp.log("已手动导入智川云 Token")
+                        self._send_json({"ok": True})
+                except Exception as exc:
+                    self._send_json({"ok": False, "msg": str(exc)})
+            elif path == "/api/gp/control":
+                act = body.get("action")
+                try:
+                    if act == "start":
+                        gp.start_monitor()
+                    elif act == "stop":
+                        gp.stop_monitor()
+                    self._send_json({"ok": True, "running": gp.STATE["running"]})
+                except Exception as exc:
+                    self._send_json({"ok": False, "msg": str(exc), "running": gp.STATE["running"]})
+            elif path == "/api/gp/instance_action":
+                try:
+                    gp.instance_action(body.get("uuid"), body.get("action"))
+                    self._send_json({"ok": True})
+                except Exception as exc:
+                    self._send_json({"ok": False, "msg": str(exc)})
+            elif path == "/api/gp/create":
+                try:
+                    res = gp.manual_create(body.get("key"), image_id=body.get("image_id"))
+                    self._send_json({"ok": True, "data": res})
+                except Exception as exc:
+                    gp._record_create(False, str(exc))
+                    self._send_json({"ok": False, "msg": str(exc)})
             else:
                 self._send_bytes(404, b"not found", "text/plain")
 

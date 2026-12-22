@@ -209,6 +209,30 @@ input:focus-visible {
   color: var(--text);
 }
 
+.acct-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.seg--platform {
+  margin-right: 2px;
+}
+
+.plat-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--emerald);
+  box-shadow: 0 0 0 3px var(--emerald-soft);
+  animation: breathe 2.2s ease-in-out infinite;
+  display: none;
+}
+
+.plat-dot.is-live {
+  display: inline-block;
+}
+
 .topbar-actions {
   margin-left: auto;
   display: flex;

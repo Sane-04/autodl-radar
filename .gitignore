@@ -1,6 +1,8 @@
 # 本地配置（含加密 Token）
 config.json
 config.json.tmp
+gpuhome_config.json
+gpuhome_config.json.tmp
 
 # Python
 __pycache__/

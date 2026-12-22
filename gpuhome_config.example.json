@@ -1,0 +1,21 @@
+{
+  "token": "",
+  "targets": {},
+  "gpu_names": [],
+  "datacenters": [],
+  "interval": 5,
+  "req_gpu_amount": 1,
+  "max_price": 0,
+  "auto_open_page": false,
+  "auto_create": false,
+  "auto_stop_after_create": true,
+  "charge_type": "payg",
+  "prepay_duration": 1,
+  "expand_disk_gb": 0,
+  "image_id": 11,
+  "self_image_id": 0,
+  "notify_sound": true,
+  "alarm_duration": 8,
+  "webhook_url": "",
+  "monitor_enabled": false
+}

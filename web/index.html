@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="AutoDL Radar 本地 GPU 空闲监控与抢卡工作台">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2318181b'/%3E%3Ctext x='32' y='42' font-size='26' font-weight='700' fill='%23fafafa' text-anchor='middle' font-family='Arial'%3EAR%3C/text%3E%3C/svg%3E">
-<title>AutoDL Radar</title>
+<meta name="description" content="GPU Radar 本地多平台 GPU 空闲监控与抢卡工作台（AutoDL / 智川云）">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2318181b'/%3E%3Ctext x='32' y='42' font-size='26' font-weight='700' fill='%23fafafa' text-anchor='middle' font-family='Arial'%3EGR%3C/text%3E%3C/svg%3E">
+<title>GPU Radar</title>
 <link rel="stylesheet" href="/tokens.css">
 <link rel="stylesheet" href="/styles.css">
 </head>
@@ -14,9 +14,19 @@
 <header class="topbar">
   <div class="topbar-inner">
     <a class="brand" href="/">
-      <span class="brand-mark" aria-hidden="true">AR</span>
-      <span class="brand-name">AutoDL Radar</span>
+      <span class="brand-mark" aria-hidden="true">GR</span>
+      <span class="brand-name">GPU Radar</span>
     </a>
+
+    <div class="seg seg--platform" id="platSeg" role="tablist" aria-label="切换平台">
+      <span class="seg-thumb" aria-hidden="true"></span>
+      <button class="seg-btn is-on" id="platAdl" type="button" role="tab" aria-selected="true">
+        <span class="plat-dot" id="dotAdl" aria-hidden="true"></span>AutoDL
+      </button>
+      <button class="seg-btn" id="platGp" type="button" role="tab" aria-selected="false">
+        <span class="plat-dot" id="dotGp" aria-hidden="true"></span>智川云
+      </button>
+    </div>
 
     <div class="top-meta">
       <div class="acct-wrap">
@@ -25,29 +35,58 @@
           <span id="acctText">检测账号</span>
         </button>
 
-        <div class="popover" id="acctPopover" role="dialog" aria-label="AutoDL 账号">
-          <div class="popover-head">
-            <span>AutoDL 账号</span>
-            <a class="btn btn--sm btn--ghost" href="https://www.autodl.com/console/homepage/own" target="_blank" rel="noopener">控制台</a>
-          </div>
-          <div class="row-flex">
-            <button class="btn btn--sm btn--primary" id="btnAutoTok" type="button" style="flex:1">同步浏览器登录态</button>
-            <button class="btn btn--sm" id="btnLoginAdl" type="button">去官网登录</button>
-          </div>
-          <div class="note-line" id="autoTokHint"></div>
-          <button class="acc-trigger" id="accTokMore" type="button" aria-expanded="false">
-            <span>无法自动同步？手动导入</span>
-            <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
-          </button>
-          <div class="collapse" id="tokMoreBox">
-            <div class="collapse-inner" style="display:flex;flex-direction:column;gap:8px;padding-top:8px">
-              <div class="row-flex">
-                <input class="input" type="text" id="tokenIn" placeholder="粘贴开发者 Token" style="flex:1;min-width:0">
-                <button class="btn btn--sm" id="btnSaveTok" type="button">保存</button>
+        <div class="popover" id="acctPopover" role="dialog" aria-label="平台账号">
+          <!-- AutoDL Account Pane -->
+          <div id="acctAdlPane" class="acct-pane">
+            <div class="popover-head">
+              <span>AutoDL 账号</span>
+              <a class="btn btn--sm btn--ghost" href="https://www.autodl.com/console/homepage/own" target="_blank" rel="noopener">控制台</a>
+            </div>
+            <div class="row-flex">
+              <button class="btn btn--sm btn--primary" id="btnAutoTok" type="button" style="flex:1">同步浏览器登录态</button>
+              <button class="btn btn--sm" id="btnLoginAdl" type="button">去官网登录</button>
+            </div>
+            <div class="note-line" id="autoTokHint"></div>
+            <button class="acc-trigger" id="accTokMore" type="button" aria-expanded="false">
+              <span>无法自动同步？手动导入</span>
+              <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div class="collapse" id="tokMoreBox">
+              <div class="collapse-inner" style="display:flex;flex-direction:column;gap:8px;padding-top:8px">
+                <div class="row-flex">
+                  <input class="input" type="text" id="tokenIn" placeholder="粘贴开发者 Token" style="flex:1;min-width:0">
+                  <button class="btn btn--sm" id="btnSaveTok" type="button">保存</button>
+                </div>
+                <div class="note-line">在 AutoDL 控制台「设置 → 开发者 Token」复制，或把下面按钮拖到书签栏在官网点击：</div>
+                <div><a class="bm-link" id="bmLink" href="#">一键同步 AutoDL 登录</a></div>
+                <div class="code-box" id="consoleCode" title="点击复制" style="margin:0"></div>
               </div>
-              <div class="note-line">在 AutoDL 控制台「设置 → 开发者 Token」复制，或把下面按钮拖到书签栏在官网点击：</div>
-              <div><a class="bm-link" id="bmLink" href="#">一键同步 AutoDL 登录</a></div>
-              <div class="code-box" id="consoleCode" title="点击复制" style="margin:0"></div>
+            </div>
+          </div>
+
+          <!-- Zhichuan Account Pane -->
+          <div id="acctGpPane" class="acct-pane" style="display:none">
+            <div class="popover-head">
+              <span>智川云账号</span>
+              <a class="btn btn--sm btn--ghost" href="https://gpuhome.cc/console/instances/list" target="_blank" rel="noopener">控制台</a>
+            </div>
+            <div class="row-flex">
+              <button class="btn btn--sm btn--primary" id="btnGpAutoTok" type="button" style="flex:1">同步浏览器登录态</button>
+              <button class="btn btn--sm" id="btnLoginGp" type="button">去官网登录</button>
+            </div>
+            <div class="note-line" id="gpAutoTokHint"></div>
+            <button class="acc-trigger" id="accGpTokMore" type="button" aria-expanded="false">
+              <span>无法自动同步？手动导入</span>
+              <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div class="collapse" id="gpTokMoreBox">
+              <div class="collapse-inner" style="display:flex;flex-direction:column;gap:8px;padding-top:8px">
+                <div class="row-flex">
+                  <input class="input" type="text" id="gpTokenIn" placeholder="粘贴 accessToken" style="flex:1;min-width:0">
+                  <button class="btn btn--sm" id="btnGpSaveTok" type="button">保存</button>
+                </div>
+                <div class="note-line">在 gpuhome.cc 登录后，可点击上方自动同步，或从开发者工具请求头复制 Bearer 后的 Token。</div>
+              </div>
             </div>
           </div>
         </div>
@@ -81,7 +120,7 @@
     <button class="btn btn--sm btn--ghost" id="btnDismissAlert" type="button">关闭</button>
   </div>
 
-  <!-- Appears only when GPUs are actually available -->
+  <!-- Appears only when multiple GPU types have stock -->
   <section class="gpu-strip" id="gpuStrip" aria-label="在线卡型分布"></section>
 
   <!-- Main Workspace Stage -->
@@ -102,11 +141,13 @@
           <span id="gpuFilterText"></span>
           <button id="btnClearGpuFilter" type="button" aria-label="清除筛选">×</button>
         </span>
-        <a class="btn btn--sm btn--ghost" href="https://www.autodl.com/market/list" target="_blank" rel="noopener">官方市场</a>
+        <button class="btn btn--sm btn--ghost" id="btnRefreshInst" type="button" style="display:none">刷新</button>
+        <a class="btn btn--sm btn--ghost" id="marketLink" href="https://www.autodl.com/market/list" target="_blank" rel="noopener">官方市场</a>
       </div>
     </div>
 
-    <div class="view-pane is-on" id="paneMarket">
+    <!-- AutoDL Market -->
+    <div class="view-pane is-on" id="paneAdlMarket">
       <div class="table-wrap">
         <table id="candTable">
           <thead>
@@ -125,7 +166,8 @@
       </div>
     </div>
 
-    <div class="view-pane" id="paneInst">
+    <!-- AutoDL Instances -->
+    <div class="view-pane" id="paneAdlInst">
       <div class="table-wrap">
         <table id="instTable">
           <thead>
@@ -145,9 +187,48 @@
         </table>
       </div>
     </div>
+
+    <!-- Zhichuan Market -->
+    <div class="view-pane" id="paneGpMarket">
+      <div class="table-wrap">
+        <table id="gpCandTable">
+          <thead>
+            <tr>
+              <th>卡型</th>
+              <th>机房</th>
+              <th>节点卡数</th>
+              <th>空闲节点</th>
+              <th>单卡价 (元/h)</th>
+              <th>规格</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Zhichuan Instances -->
+    <div class="view-pane" id="paneGpInst">
+      <div class="table-wrap">
+        <table id="gpInstTable">
+          <thead>
+            <tr>
+              <th>实例</th>
+              <th>卡型</th>
+              <th>机房</th>
+              <th>镜像</th>
+              <th>状态</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
   </section>
 
-  <!-- Compact Collapsible Log Bar (Collapsed by default) -->
+  <!-- Compact Collapsible Log Bar -->
   <section class="log-card is-collapsed" id="logCard" aria-label="运行日志">
     <div class="log-head" id="logHead">
       <div class="log-head-left">
@@ -168,18 +249,18 @@
   </section>
 </main>
 
-<!-- Single Unified Right Drawer -->
+<!-- Unified Right Config Drawer -->
 <div class="drawer-backdrop" id="drawerBackdrop"></div>
 <aside class="drawer" id="drawer" aria-label="配置抽屉" aria-hidden="true">
   <div class="drawer-head">
-    <span class="drawer-title">监控与抢卡配置</span>
+    <span class="drawer-title" id="drawerTitle">AutoDL 监控配置</span>
     <button class="btn btn--ghost btn--icon" id="btnCloseDrawer" type="button" aria-label="关闭">
       <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
     </button>
   </div>
 
-  <div class="drawer-body">
-    <!-- 1. Region-Scoped Multi-GPU Picker -->
+  <!-- AutoDL Config Body -->
+  <div class="drawer-body" id="drawerAdl">
     <div class="group">
       <div class="group-head">
         <span class="group-title">按地区选卡</span>
@@ -198,7 +279,6 @@
       </div>
     </div>
 
-    <!-- 3. Polling & Filter -->
     <div class="group">
       <div class="group-head"><span class="group-title">筛选与频率</span></div>
       <div>
@@ -208,7 +288,6 @@
       </div>
     </div>
 
-    <!-- 4. Progressive Auto-Grab Actions -->
     <div class="group" id="actionGroup">
       <div class="group-head"><span class="group-title">自动抢卡</span></div>
       <div>
@@ -216,7 +295,6 @@
         <label class="field-row">启用自动下单 <input class="switch" type="checkbox" id="autoCreate"></label>
       </div>
 
-      <!-- Expands smoothly ONLY when autoCreate is ON -->
       <div class="collapse allow-overflow" id="autoOrderBox">
         <div class="collapse-inner">
           <div class="field-row">
@@ -279,7 +357,6 @@
       </div>
     </div>
 
-    <!-- 5. Notifications & Instance Boot (Compact) -->
     <div class="group">
       <div class="group-head">
         <span class="group-title">提醒与开机</span>
@@ -306,6 +383,97 @@
           <label class="field-row">响铃时长 (秒, 0不停) <input class="input" type="number" id="alarmDuration" min="0" max="600"></label>
           <label class="field-row">余额预警 (元, 0关闭) <input class="input" type="number" id="lowBalance" min="0" step="1"></label>
           <label class="field-row">在线校验缓存 (秒) <input class="input" type="number" id="verifyTtl" min="0" max="120"></label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Zhichuan Config Body -->
+  <div class="drawer-body" id="drawerGp" style="display:none">
+    <div class="group">
+      <div class="group-head">
+        <span class="group-title">按机房选卡</span>
+        <div class="group-tools">
+          <span class="count-pill is-zero" id="gpTargetSummaryPill">未选</span>
+          <button class="btn btn--sm btn--ghost" id="btnGpClearTargets" type="button">清空</button>
+        </div>
+      </div>
+      <div class="chip-grid" id="gpDcChips">加载中</div>
+      <div class="group-head" style="margin-top:4px">
+        <span class="note-line" id="gpGpuRegionLabel">请选择机房查看卡型</span>
+      </div>
+      <div class="chip-grid" id="gpGpuChips"></div>
+      <div class="sel-summary" id="gpSelSummary">
+        <div class="sel-tags" id="gpSelTags"></div>
+      </div>
+    </div>
+
+    <div class="group">
+      <div class="group-head"><span class="group-title">筛选与频率</span></div>
+      <div>
+        <label class="field-row">轮询间隔 (秒) <input class="input" type="number" id="gpInterval" min="2" max="60" step="0.5"></label>
+        <label class="field-row">最少单节点卡数 <input class="input" type="number" id="gpReqGpu" min="1" max="8"></label>
+        <label class="field-row">最高单卡价 (元/时, 0不限) <input class="input" type="number" id="gpMaxPrice" min="0" step="0.1"></label>
+      </div>
+    </div>
+
+    <div class="group" id="gpActionGroup">
+      <div class="group-head"><span class="group-title">自动抢卡</span></div>
+      <div>
+        <label class="field-row">发现空卡打开创建页 <input class="switch" type="checkbox" id="gpAutoOpen"></label>
+        <label class="field-row">启用自动下单 <input class="switch" type="checkbox" id="gpAutoCreate"></label>
+      </div>
+
+      <div class="collapse allow-overflow" id="gpAutoOrderBox">
+        <div class="collapse-inner">
+          <div style="padding:6px 0">
+            <div class="cselect cselect--full" id="csGpImage"></div>
+          </div>
+
+          <div class="field-row">
+            <span>计费方式</span>
+            <div class="cselect" id="csGpChargeType"></div>
+          </div>
+
+          <div class="collapse" id="gpPrepayCollapse">
+            <div class="collapse-inner">
+              <label class="field-row">预付费时长 <input class="input" type="number" id="gpPrepayDuration" min="1" max="36"></label>
+            </div>
+          </div>
+
+          <label class="field-row">抢到即停 <input class="switch" type="checkbox" id="gpAutoStop"></label>
+
+          <button class="acc-trigger" id="accGpOrderMore" type="button" aria-expanded="false" style="margin-top:6px">
+            <span>更多实例选项</span>
+            <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div class="collapse" id="gpOrderMoreBox">
+            <div class="collapse-inner">
+              <label class="field-row">数据盘扩容 (GB) <input class="input" type="number" id="gpExpandDisk" min="0" step="10"></label>
+              <label class="field-row">自定义镜像 ID (0忽略) <input class="input" type="number" id="gpSelfImageId" min="0" step="1"></label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="group">
+      <div class="group-head">
+        <span class="group-title">提醒</span>
+        <button class="btn btn--sm btn--ghost" id="btnGpTestAlarm" type="button">测试</button>
+      </div>
+      <div>
+        <label class="field-row">声音报警 <input class="switch" type="checkbox" id="gpNotifySound"></label>
+      </div>
+      <input class="input input--full" type="text" id="gpWebhook" placeholder="Webhook 模板，如 https://.../{msg}">
+
+      <button class="acc-trigger" id="accGpAdvNotify" type="button" aria-expanded="false">
+        <span>高级参数</span>
+        <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+      </button>
+      <div class="collapse" id="gpAdvNotifyBox">
+        <div class="collapse-inner">
+          <label class="field-row">响铃时长 (秒, 0不停) <input class="input" type="number" id="gpAlarmDuration" min="0" max="600"></label>
         </div>
       </div>
     </div>

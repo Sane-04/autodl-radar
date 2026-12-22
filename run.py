@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""AutoDL Radar 启动入口。"""
+"""GPU Radar 启动入口（支持 AutoDL / 智川云）。"""
 
 import argparse
 import os
@@ -7,6 +7,7 @@ import threading
 import urllib.request
 import webbrowser
 
+from radar import gpuhome
 from radar.config import ConfigStore
 from radar.engine import RadarEngine
 from radar.server import create_http_server
@@ -15,8 +16,8 @@ ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
 def parse_args():
-    default_port = int(os.environ.get("AUTODL_PORT") or 8920)
-    parser = argparse.ArgumentParser(description="AutoDL Radar - 本地 GPU 空闲监控与抢卡工具")
+    default_port = int(os.environ.get("GPU_RADAR_PORT") or os.environ.get("AUTODL_PORT") or 8920)
+    parser = argparse.ArgumentParser(description="GPU Radar - 本地多平台 GPU 空闲监控与抢卡工具")
     parser.add_argument("--port", type=int, default=default_port, help="本地监听端口 (默认 8920)")
     parser.add_argument("--no-browser", action="store_true", help="启动时不自动打开浏览器")
     return parser.parse_args()
@@ -29,7 +30,7 @@ def main() -> None:
 
     try:
         urllib.request.urlopen(f"{url}/api/state", timeout=2)
-        print(f"AutoDL Radar 已在运行: {url}")
+        print(f"GPU Radar 已在运行: {url}")
         raise SystemExit(1)
     except SystemExit:
         raise
@@ -40,10 +41,15 @@ def main() -> None:
     engine = RadarEngine(store)
     server = create_http_server(engine, os.path.join(ROOT_DIR, "web"), port)
 
-    print(f"AutoDL Radar: {url}", flush=True)
+    print(f"GPU Radar: {url}", flush=True)
     engine.start_background_tasks()
+    gpuhome.start_background_tasks()
 
-    no_browser = args.no_browser or os.environ.get("AUTODL_NO_BROWSER") == "1"
+    no_browser = (
+        args.no_browser
+        or os.environ.get("GPU_RADAR_NO_BROWSER") == "1"
+        or os.environ.get("AUTODL_NO_BROWSER") == "1"
+    )
     if not no_browser:
         threading.Timer(0.5, lambda: webbrowser.open(url)).start()
 
